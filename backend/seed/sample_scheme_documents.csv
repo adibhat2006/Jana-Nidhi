@@ -1,0 +1,26 @@
+scheme_code,document_name_en,is_mandatory
+SMP_STU_MERIT,Identity Proof (e.g. Govt ID),true
+SMP_STU_MERIT,Income Certificate,true
+SMP_STU_MERIT,Latest Marks Card,true
+SMP_STU_STATE_KA,Identity Proof (e.g. Govt ID),true
+SMP_STU_STATE_KA,Caste / Category Certificate,true
+SMP_STU_STATE_KA,Income Certificate,true
+SMP_STU_CSR_TECH,Identity Proof (e.g. Govt ID),true
+SMP_STU_CSR_TECH,Latest Marks Card,true
+SMP_STU_CSR_TECH,Bank Passbook,true
+SMP_EMP_UNORG,Identity Proof (e.g. Govt ID),true
+SMP_EMP_UNORG,Bank Passbook,true
+SMP_EMP_SKILL,Identity Proof (e.g. Govt ID),true
+SMP_EMP_SKILL,Bank Passbook,true
+SMP_SEN_PENSION,Identity Proof (e.g. Govt ID),true
+SMP_SEN_PENSION,Age Proof,true
+SMP_SEN_PENSION,BPL Ration Card,false
+SMP_SEN_WIDOW,Identity Proof (e.g. Govt ID),true
+SMP_SEN_WIDOW,Bank Passbook,true
+SMP_FRM_INPUT,Identity Proof (e.g. Govt ID),true
+SMP_FRM_INPUT,Land Ownership / Tenancy Record,true
+SMP_FRM_ENT,Identity Proof (e.g. Govt ID),true
+SMP_FRM_ENT,Business Registration / Plan,true
+SMP_FRM_ENT,Bank Passbook,true
+SMP_GEN_BPL,BPL Ration Card,true
+SMP_GEN_OPEN,Identity Proof (e.g. Govt ID),false

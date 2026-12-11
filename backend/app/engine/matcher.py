@@ -1,1 +1,147 @@
-"""Deterministic scheme matcher (populated in Phase 1A)."""
+"""Pure deterministic scheme pre-filtering and matching (no DB or framework imports)."""
+
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+from app.engine.rules import RuleSpec, SchemeStatus, eval_scheme
+
+
+@dataclass(frozen=True)
+class SchemeSpec:
+    """Immutable scheme specification passed into the pure matcher."""
+
+    id: int
+    code: str
+    name_en: str
+    name_kn: str
+    level: str
+    state_code: str | None
+    benefit_type: str
+    annual_benefit_value: float
+    deadline_date: date | None
+    is_rolling: bool
+    is_active: bool
+    is_sample: bool
+    persona_codes: frozenset[str]
+    rules: list[RuleSpec] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class EligibleSchemeResult:
+    """Matched eligible scheme output."""
+
+    id: int
+    code: str
+    name: str
+    level: str
+    benefit_type: str
+    annual_benefit: float
+    deadline: date | None
+    score: float
+    reasons: list[str]
+    is_sample: bool
+
+
+@dataclass(frozen=True)
+class NeedInfoSchemeResult:
+    """Scheme needing additional answers to determine eligibility."""
+
+    id: int
+    code: str
+    name: str
+    missing: list[str]
+
+
+@dataclass(frozen=True)
+class MatchOutput:
+    """Complete deterministic match output for a persona and answer set."""
+
+    eligible: list[EligibleSchemeResult]
+    need_info: list[NeedInfoSchemeResult]
+    not_eligible_count: int
+
+
+def is_scheme_applicable(
+    scheme: SchemeSpec,
+    persona_code: str,
+    user_state: str | None,
+    today: date,
+) -> bool:
+    """Pre-filter a scheme by active flag, persona, state, and deadline."""
+    if not scheme.is_active:
+        return False
+    if persona_code not in scheme.persona_codes:
+        return False
+    if (
+        user_state is not None
+        and scheme.state_code is not None
+        and scheme.state_code != user_state
+    ):
+        return False
+    return (
+        scheme.is_rolling
+        or scheme.deadline_date is None
+        or scheme.deadline_date >= today
+    )
+
+
+def match_schemes(
+    schemes: list[SchemeSpec],
+    persona_code: str,
+    answers: dict[str, Any],
+    lang: str = "en",
+    today: date | None = None,
+) -> MatchOutput:
+    """Pre-filter schemes, evaluate eligibility rules, and sort deterministically."""
+    ref_date = today or date.today()
+    raw_state = answers.get("state")
+    user_state = raw_state if isinstance(raw_state, str) else None
+
+    eligible: list[EligibleSchemeResult] = []
+    need_info: list[NeedInfoSchemeResult] = []
+    not_eligible_count = 0
+
+    for scheme in schemes:
+        if not is_scheme_applicable(scheme, persona_code, user_state, ref_date):
+            continue
+
+        result = eval_scheme(scheme.rules, answers, lang=lang)
+        name = scheme.name_kn if lang == "kn" else scheme.name_en
+
+        if result.status == SchemeStatus.ELIGIBLE:
+            eligible.append(
+                EligibleSchemeResult(
+                    id=scheme.id,
+                    code=scheme.code,
+                    name=name,
+                    level=scheme.level,
+                    benefit_type=scheme.benefit_type,
+                    annual_benefit=scheme.annual_benefit_value,
+                    deadline=scheme.deadline_date,
+                    score=0.0,
+                    reasons=result.reasons,
+                    is_sample=scheme.is_sample,
+                )
+            )
+        elif result.status == SchemeStatus.NEED_INFO:
+            need_info.append(
+                NeedInfoSchemeResult(
+                    id=scheme.id,
+                    code=scheme.code,
+                    name=name,
+                    missing=result.missing,
+                )
+            )
+        else:
+            not_eligible_count += 1
+
+    # Phase 1A placeholder ordering (replaced by SAW in Phase 2A)
+    eligible.sort(key=lambda s: (-s.annual_benefit, s.name))
+    need_info.sort(key=lambda s: (len(s.missing), s.name))
+
+    return MatchOutput(
+        eligible=eligible,
+        need_info=need_info,
+        not_eligible_count=not_eligible_count,
+    )

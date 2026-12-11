@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
+from app.routers import match, personas
 
 app = FastAPI(title="Jana-Nidhi API", version="0.1.0")
 
@@ -21,6 +22,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(personas.router)
+app.include_router(match.router)
 
 
 @app.get("/health")

@@ -3,7 +3,7 @@
 | Phase | Name | Status | Audit Gate | Report |
 |---|---|---|---|---|
 | 0 | Foundation & Skeleton | Complete (Pending Audit) | [phase-0-audit.md](audits/phase-0-audit.md) | [phase-0.md](phase-reports/phase-0.md) |
-| 1A | Core Database, Seed & Deterministic Engine | Pending | - | - |
+| 1A | Core Database, Seed & Deterministic Engine | Complete (Pending Audit) | [phase-1a-audit.md](audits/phase-1a-audit.md) | [phase-1a.md](phase-reports/phase-1a.md) |
 | 1B | Landing, Wizard & Basic Results UI | Pending | - | - |
 | 2A | SAW Ranking, Assistant & Bilingual Explainability | Pending | - | - |
 | 2B | Full Results UI, Filters, Kannada & Accessibility | Pending | - | - |

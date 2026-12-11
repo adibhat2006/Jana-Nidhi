@@ -1,0 +1,6 @@
+persona_code,w_benefit,w_urgency,w_ease
+student,0.35,0.40,0.25
+senior_citizen,0.30,0.15,0.55
+farmer_entrepreneur,0.50,0.25,0.25
+employee,0.45,0.20,0.35
+general,0.40,0.25,0.35
