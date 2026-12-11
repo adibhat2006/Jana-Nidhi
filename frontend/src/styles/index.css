@@ -1,0 +1,97 @@
+:root {
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+  color: #1a202c;
+  background-color: #f7fafc;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.5rem;
+  background-color: #1a365d;
+  color: #ffffff;
+}
+
+.app-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.lang-toggle {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.lang-btn {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 2px solid #ffffff;
+  border-radius: 6px;
+  background: transparent;
+  color: #ffffff;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.lang-btn.active {
+  background: #ffffff;
+  color: #1a365d;
+  font-weight: 700;
+}
+
+.lang-btn:focus-visible {
+  outline: 3px solid #ecc94b;
+  outline-offset: 2px;
+}
+
+.main-content {
+  max-width: 960px;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+}
+
+.status-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  padding: 1.5rem;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.status-ok {
+  background-color: #c6f6d5;
+  color: #22543d;
+}
+
+.status-error {
+  background-color: #fed7d7;
+  color: #822727;
+}
+
+.status-loading {
+  background-color: #edf2f7;
+  color: #2d3748;
+}

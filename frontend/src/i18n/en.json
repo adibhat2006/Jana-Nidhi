@@ -1,0 +1,20 @@
+{
+  "app": {
+    "title": "Jana-Nidhi / ಜನ-ನಿಧಿ",
+    "subtitle": "Unified Citizen Welfare & Scheme Discovery Platform"
+  },
+  "language": {
+    "label": "Language",
+    "english": "English",
+    "kannada": "ಕನ್ನಡ"
+  },
+  "home": {
+    "heading": "System Health Check",
+    "description": "Verifying connection between the frontend, backend API, and database.",
+    "checking": "Checking backend status...",
+    "backendOk": "Backend OK",
+    "backendError": "Backend unreachable or database error",
+    "databaseConnected": "Database connected",
+    "databaseDisconnected": "Database disconnected"
+  }
+}

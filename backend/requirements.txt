@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+sqlalchemy<2.1
+alembic
+pydantic
+pydantic-settings
+pytest
+httpx
+black
+ruff

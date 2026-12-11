@@ -1,0 +1,16 @@
+# Jana-Nidhi Progress Tracker
+
+| Phase | Name | Status | Audit Gate | Report |
+|---|---|---|---|---|
+| 0 | Foundation & Skeleton | Complete (Pending Audit) | [phase-0-audit.md](audits/phase-0-audit.md) | [phase-0.md](phase-reports/phase-0.md) |
+| 1A | Core Database, Seed & Deterministic Engine | Pending | - | - |
+| 1B | Landing, Wizard & Basic Results UI | Pending | - | - |
+| 2A | SAW Ranking, Assistant & Bilingual Explainability | Pending | - | - |
+| 2B | Full Results UI, Filters, Kannada & Accessibility | Pending | - | - |
+| 3A | Admin Auth, CRUD API & Reminders Scheduler | Pending | - | - |
+| 3B | Admin Panel UI & Rule Builder | Pending | - | - |
+| 4 | Polish, Additional Personas, Performance & Docs | Pending | - | - |
+| 5 | Deployment, MySQL Verification & Demo Prep | Pending | - | - |
+
+## Open Issues & Notes
+- None yet.
