@@ -75,4 +75,15 @@ test('citizen flow: Landing -> Wizard -> Results -> inline assistant -> SchemeDe
   // Switch to Kannada on SchemeDetail
   await page.getByRole('combobox').selectOption('kn');
   await expect(page.getByText('ಅಗತ್ಯ ದಾಖಲೆಗಳು')).toBeVisible();
+
+  // Verify reminder section is rendered on SchemeDetail and test opt-in on scheme 1 (fixed deadline)
+  await page.getByRole('combobox').selectOption('en');
+  await page.goto('/schemes/1');
+  await expect(page.getByTestId('reminder-section')).toBeVisible();
+  const uniqueEmail = `e2e-${Date.now()}@example.org`;
+  await page.getByLabel('Email address').fill(uniqueEmail);
+  await page.getByTestId('reminder-submit').click();
+  await expect(
+    page.getByText('Reminder set! We will notify you before the deadline.')
+  ).toBeVisible();
 });

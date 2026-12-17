@@ -8,7 +8,7 @@
 | 2A | SAW Ranking, Assistant & Bilingual Explainability | Complete (Pending Audit) | [phase-2a-audit.md](audits/phase-2a-audit.md) | [phase-2a.md](phase-reports/phase-2a.md) |
 | 2B | Full Results UI, Filters, Kannada & Accessibility | Complete (Pending Audit) | [phase-2b-audit.md](audits/phase-2b-audit.md) | [phase-2b.md](phase-reports/phase-2b.md) |
 | 3A | Admin Auth, CRUD API & Reminders Scheduler | Complete (Pending Audit) | [phase-3a-audit.md](audits/phase-3a-audit.md) | [phase-3a.md](phase-reports/phase-3a.md) |
-| 3B | Admin Panel UI & Rule Builder | Pending | - | - |
+| 3B | Admin Panel UI & Rule Builder | Complete (Pending Audit) | [phase-3b-audit.md](audits/phase-3b-audit.md) | [phase-3b.md](phase-reports/phase-3b.md) |
 | 4 | Polish, Additional Personas, Performance & Docs | Pending | - | - |
 | 5 | Deployment, MySQL Verification & Demo Prep | Pending | - | - |
 

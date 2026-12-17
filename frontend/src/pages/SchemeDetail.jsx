@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import { getSchemeDetail } from '../api/client';
+import { getSchemeDetail, postReminder } from '../api/client';
 import Banner from '../components/Banner';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function SchemeDetail() {
   const { id } = useParams();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [state, setState] = useState({ loading: true, scheme: null, error: null });
+  const [email, setEmail] = useState('');
+  const [reminderState, setReminderState] = useState({ status: 'idle', message: '' });
 
   const loadDetail = useCallback(() => {
     setState({ loading: true, scheme: null, error: null });
@@ -28,6 +32,27 @@ export default function SchemeDetail() {
   useEffect(() => {
     loadDetail();
   }, [loadDetail]);
+
+  const handleReminderSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = email.trim();
+    if (!EMAIL_RE.test(trimmed)) {
+      setReminderState({ status: 'error', message: t('reminder.invalidEmail') });
+      return;
+    }
+    setReminderState({ status: 'submitting', message: '' });
+    try {
+      await postReminder(id, trimmed);
+      setReminderState({ status: 'success', message: t('reminder.success') });
+      setEmail('');
+    } catch (err) {
+      if (err?.status === 409) {
+        setReminderState({ status: 'error', message: t('reminder.duplicate') });
+      } else {
+        setReminderState({ status: 'error', message: t('reminder.error') });
+      }
+    }
+  };
 
   if (state.loading) {
     return (
@@ -60,6 +85,7 @@ export default function SchemeDetail() {
   }
 
   const s = state.scheme;
+  const hasFixedDeadline = !s.is_rolling && Boolean(s.deadline_date);
 
   return (
     <section className="detail-page">
@@ -119,6 +145,50 @@ export default function SchemeDetail() {
                 <li key={`${rule.group_no}-${rule.attribute_code}-${idx}`}>{rule.reason}</li>
               ))}
             </ul>
+          )}
+        </div>
+
+        <div className="reminder-box" data-testid="reminder-section">
+          <h3>{t('reminder.heading')}</h3>
+          {hasFixedDeadline ? (
+            <form className="reminder-form" onSubmit={handleReminderSubmit} noValidate>
+              <label htmlFor="reminder-email" className="form-label">
+                {t('reminder.emailLabel')}
+              </label>
+              <div className="reminder-input-row">
+                <input
+                  id="reminder-email"
+                  type="email"
+                  className="text-input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t('reminder.emailPlaceholder')}
+                  required
+                />
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={reminderState.status === 'submitting'}
+                  data-testid="reminder-submit"
+                >
+                  {reminderState.status === 'submitting'
+                    ? t('reminder.submitting')
+                    : t('reminder.submit')}
+                </button>
+              </div>
+              {reminderState.message && (
+                <p
+                  className={reminderState.status === 'success' ? 'form-success' : 'form-error'}
+                  role="status"
+                >
+                  {reminderState.message}
+                </p>
+              )}
+            </form>
+          ) : (
+            <p className="muted-text" data-testid="reminder-rolling-note">
+              {t('reminder.rollingNote')}
+            </p>
           )}
         </div>
 
