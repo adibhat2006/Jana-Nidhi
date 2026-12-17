@@ -1,4 +1,3 @@
-/** Eligibility status badge component (populated in Phase 1B). */
-export default function StatusBadge() {
-  return null;
+export default function StatusBadge({ variant, label }) {
+  return <span className={`status-badge status-${variant}`}>{label}</span>;
 }

@@ -8,6 +8,59 @@
     "english": "English",
     "kannada": "ಕನ್ನಡ"
   },
+  "common": {
+    "loading": "Loading...",
+    "retry": "Try again",
+    "back": "Back",
+    "next": "Next",
+    "yes": "Yes",
+    "no": "No",
+    "startOver": "Start over",
+    "viewDetails": "View details"
+  },
+  "landing": {
+    "heading": "Who are you looking for schemes for?",
+    "subheading": "Pick the category that best describes you to answer a few quick questions.",
+    "loadError": "Could not load citizen categories. Please check your connection and try again.",
+    "empty": "No citizen categories are available right now.",
+    "healthLink": "System status"
+  },
+  "wizard": {
+    "progress": "Question {{current}} of {{total}}",
+    "preferNotToSay": "Prefer not to say",
+    "submit": "See matching schemes",
+    "loadError": "Could not load questions for this category.",
+    "empty": "No questions found for this category.",
+    "numberPlaceholder": "Enter a number",
+    "customIncomeLabel": "Or enter exact amount (INR)"
+  },
+  "results": {
+    "heading": "Your Scheme Matches",
+    "eligibleCount_one": "{{count}} eligible scheme found",
+    "eligibleCount_other": "{{count}} eligible schemes found",
+    "noEligible": "No fully matched schemes yet. Try answering more questions below.",
+    "whyMatched": "Why you matched",
+    "annualBenefit": "Annual benefit: ₹{{amount}}",
+    "rollingDeadline": "Rolling / Open",
+    "deadline": "Deadline: {{date}}",
+    "needInfoHeading": "Need more information ({{count}})",
+    "needInfoHint": "These schemes may apply to you if you answer the missing questions.",
+    "missingLabel": "Missing: {{fields}}",
+    "answerMore": "Answer missing questions",
+    "notEligibleCount": "{{count}} scheme(s) did not match your profile.",
+    "loadError": "Could not evaluate schemes right now. Please try again.",
+    "eligibleBadge": "Eligible",
+    "needInfoBadge": "Need info"
+  },
+  "banners": {
+    "sampleData": "Sample data for demonstration - verify on official portals before applying",
+    "disclaimer": "This is a preliminary eligibility guide, not an official government determination."
+  },
+  "schemeDetail": {
+    "placeholderTitle": "Scheme Details",
+    "placeholderBody": "Full scheme details, document checklist, and official links will be available in the next update.",
+    "backToResults": "Back to results"
+  },
   "home": {
     "heading": "System Health Check",
     "description": "Verifying connection between the frontend, backend API, and database.",

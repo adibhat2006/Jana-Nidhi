@@ -1,4 +1,10 @@
-/** Sample data / disclaimer banner component (populated in Phase 1B). */
-export default function Banner() {
-  return null;
+export default function Banner({ variant = 'info', children }) {
+  return (
+    <div className={`banner banner-${variant}`} role={variant === 'warning' ? 'status' : 'note'}>
+      <span className="banner-icon" aria-hidden="true">
+        {variant === 'warning' ? '⚠' : 'ℹ'}
+      </span>
+      <span>{children}</span>
+    </div>
+  );
 }
