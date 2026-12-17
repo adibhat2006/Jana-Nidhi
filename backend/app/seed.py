@@ -8,8 +8,10 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db import SessionLocal
 from app.models import (
+    Admin,
     Attribute,
     Document,
     EligibilityRule,
@@ -20,6 +22,7 @@ from app.models import (
     SchemeDocument,
     SchemePersona,
 )
+from app.services.auth import hash_password
 
 DEFAULT_SEED_DIR = Path(__file__).resolve().parent.parent / "seed"
 
@@ -227,6 +230,18 @@ def seed_all(db: Session, seed_dir: Path | None = None) -> None:
             )
         else:
             sd.is_mandatory = is_mandatory
+
+    # 9. Optional Admin seed from environment variables (never hardcoded)
+    if settings.admin_email.strip() and settings.admin_password.strip():
+        admin_email = settings.admin_email.strip().lower()
+        admin = db.scalar(select(Admin).where(Admin.email == admin_email))
+        if admin is None:
+            db.add(
+                Admin(
+                    email=admin_email,
+                    password_hash=hash_password(settings.admin_password),
+                )
+            )
 
     db.commit()
 

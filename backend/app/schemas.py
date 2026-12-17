@@ -136,3 +136,178 @@ class SchemeDetailOut(BaseModel):
     personas: list[str]
     documents: list[SchemeDocumentOut]
     rules: list[SchemeRuleOut]
+
+
+import re
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class AdminLoginRequest(BaseModel):
+    """Admin login credentials."""
+
+    email: str = Field(..., min_length=3, max_length=255)
+    password: str = Field(..., min_length=1, max_length=255)
+
+
+class TokenResponse(BaseModel):
+    """JWT access token response."""
+
+    access_token: str
+    token_type: str = "bearer"
+
+
+class AdminRuleIn(BaseModel):
+    """Rule payload for creating a rule on a scheme."""
+
+    group_no: int = Field(default=1, ge=1)
+    attribute_code: str = Field(..., min_length=1, max_length=64)
+    operator: str = Field(..., min_length=1, max_length=16)
+    value: Any
+    reason_en: str = Field(..., min_length=1, max_length=512)
+    reason_kn: str = Field(..., min_length=1, max_length=512)
+
+
+class AdminRuleOut(BaseModel):
+    """Rule response for admin endpoints."""
+
+    id: int
+    scheme_id: int
+    group_no: int
+    attribute_code: str
+    operator: str
+    value: Any
+    reason_en: str
+    reason_kn: str
+
+
+class AdminSchemeDocumentIn(BaseModel):
+    """Document link input for scheme creation."""
+
+    document_id: int
+    is_mandatory: bool = True
+
+
+class AdminSchemeCreate(BaseModel):
+    """Create a new scheme."""
+
+    code: str = Field(..., min_length=1, max_length=64)
+    name_en: str = Field(..., min_length=1, max_length=255)
+    name_kn: str = Field(..., min_length=1, max_length=255)
+    description_en: str = Field(..., min_length=1)
+    description_kn: str = Field(..., min_length=1)
+    level: Literal["central", "state", "private", "csr"]
+    state_code: str | None = Field(default=None, max_length=16)
+    provider: str = Field(..., min_length=1, max_length=255)
+    benefit_type: str = Field(..., min_length=1, max_length=64)
+    annual_benefit_value: float = Field(default=0.0, ge=0)
+    deadline_date: date | None = None
+    is_rolling: bool = False
+    difficulty: int = Field(default=3, ge=1, le=5)
+    apply_url: str = Field(..., min_length=1, max_length=512)
+    source_url: str | None = Field(default=None, max_length=512)
+    last_verified_on: date | None = None
+    is_active: bool = True
+    is_sample: bool = True
+    persona_codes: list[str] = Field(default_factory=list)
+    rules: list[AdminRuleIn] = Field(default_factory=list)
+    documents: list[AdminSchemeDocumentIn] = Field(default_factory=list)
+
+
+class AdminSchemeUpdate(BaseModel):
+    """Partial/full update of an existing scheme."""
+
+    name_en: str | None = Field(default=None, min_length=1, max_length=255)
+    name_kn: str | None = Field(default=None, min_length=1, max_length=255)
+    description_en: str | None = Field(default=None, min_length=1)
+    description_kn: str | None = Field(default=None, min_length=1)
+    level: Literal["central", "state", "private", "csr"] | None = None
+    state_code: str | None = Field(default=None, max_length=16)
+    provider: str | None = Field(default=None, min_length=1, max_length=255)
+    benefit_type: str | None = Field(default=None, min_length=1, max_length=64)
+    annual_benefit_value: float | None = Field(default=None, ge=0)
+    deadline_date: date | None = None
+    is_rolling: bool | None = None
+    difficulty: int | None = Field(default=None, ge=1, le=5)
+    apply_url: str | None = Field(default=None, min_length=1, max_length=512)
+    source_url: str | None = Field(default=None, max_length=512)
+    last_verified_on: date | None = None
+    is_active: bool | None = None
+    is_sample: bool | None = None
+    persona_codes: list[str] | None = None
+
+
+class AdminVerifyRequest(BaseModel):
+    """Optional payload when verifying a scheme."""
+
+    is_sample: bool | None = None
+
+
+class AdminSchemeOut(BaseModel):
+    """Admin scheme list/detail summary."""
+
+    id: int
+    code: str
+    name_en: str
+    name_kn: str
+    description_en: str
+    description_kn: str
+    level: str
+    state_code: str | None = None
+    provider: str
+    benefit_type: str
+    annual_benefit_value: float
+    deadline_date: date | None = None
+    is_rolling: bool
+    difficulty: int
+    apply_url: str
+    source_url: str | None = None
+    last_verified_on: date | None = None
+    is_active: bool
+    is_sample: bool
+    rule_count: int
+    personas: list[str]
+
+
+class AdminDocumentCreate(BaseModel):
+    """Create a document type."""
+
+    name_en: str = Field(..., min_length=1, max_length=255)
+    name_kn: str = Field(..., min_length=1, max_length=255)
+
+
+class AdminDocumentOut(BaseModel):
+    """Document catalog item."""
+
+    id: int
+    name_en: str
+    name_kn: str
+
+
+class ReminderCreate(BaseModel):
+    """Citizen deadline reminder subscription request."""
+
+    email: str = Field(..., min_length=5, max_length=255)
+    scheme_id: int
+    remind_on: date | None = None
+    channel: Literal["email"] = "email"
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        """Validate email format without external dependencies."""
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Invalid email address")
+        return cleaned
+
+
+class ReminderOut(BaseModel):
+    """Deadline reminder response."""
+
+    id: int
+    email: str
+    scheme_id: int
+    remind_on: date
+    channel: str
+    sent: bool

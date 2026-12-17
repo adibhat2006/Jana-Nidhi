@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./jana_nidhi.db"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     jwt_secret: str = ""
+    jwt_expire_minutes: int = 60
+    admin_email: str = ""
+    admin_password: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "noreply@jana-nidhi.local"
 
     model_config = SettingsConfigDict(
         env_file=".env",
