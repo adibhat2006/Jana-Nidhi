@@ -52,6 +52,7 @@ class EligibleSchemeOut(BaseModel):
     annual_benefit: float
     deadline: date | None = None
     score: float
+    score_breakdown: dict[str, Any] = Field(default_factory=dict)
     reasons: list[str]
     is_sample: bool
 
@@ -72,3 +73,54 @@ class MatchResponse(BaseModel):
     need_info: list[NeedInfoSchemeOut]
     next_question: QuestionOut | None = None
     not_eligible_count: int
+
+
+class SchemeDocumentOut(BaseModel):
+    """Document requirement for a scheme."""
+
+    id: int
+    name: str
+    name_en: str
+    name_kn: str
+    is_mandatory: bool
+
+
+class SchemeRuleOut(BaseModel):
+    """Readable eligibility rule for a scheme."""
+
+    group_no: int
+    attribute_code: str
+    operator: str
+    value: Any
+    reason: str
+    reason_en: str
+    reason_kn: str
+
+
+class SchemeDetailOut(BaseModel):
+    """Full bilingual scheme detail response."""
+
+    id: int
+    code: str
+    name: str
+    name_en: str
+    name_kn: str
+    description: str
+    description_en: str
+    description_kn: str
+    level: str
+    state_code: str | None = None
+    provider: str
+    benefit_type: str
+    annual_benefit_value: float
+    deadline_date: date | None = None
+    is_rolling: bool
+    difficulty: int
+    apply_url: str
+    source_url: str | None = None
+    last_verified_on: date | None = None
+    is_active: bool
+    is_sample: bool
+    personas: list[str]
+    documents: list[SchemeDocumentOut]
+    rules: list[SchemeRuleOut]

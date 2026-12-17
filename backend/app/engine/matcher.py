@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
+from app.engine.assistant import select_next_question
+from app.engine.ranking import RankableScheme, rank_schemes
 from app.engine.rules import RuleSpec, SchemeStatus, eval_scheme
 
 
@@ -24,12 +26,13 @@ class SchemeSpec:
     is_active: bool
     is_sample: bool
     persona_codes: frozenset[str]
+    difficulty: int = 3
     rules: list[RuleSpec] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class EligibleSchemeResult:
-    """Matched eligible scheme output."""
+    """Matched eligible scheme output with SAW score and breakdown."""
 
     id: int
     code: str
@@ -39,6 +42,7 @@ class EligibleSchemeResult:
     annual_benefit: float
     deadline: date | None
     score: float
+    score_breakdown: dict[str, Any]
     reasons: list[str]
     is_sample: bool
 
@@ -59,6 +63,7 @@ class MatchOutput:
 
     eligible: list[EligibleSchemeResult]
     need_info: list[NeedInfoSchemeResult]
+    next_question_code: str | None
     not_eligible_count: int
 
 
@@ -92,13 +97,15 @@ def match_schemes(
     answers: dict[str, Any],
     lang: str = "en",
     today: date | None = None,
+    weights: tuple[float, float, float] = (0.40, 0.25, 0.35),
+    display_order_map: dict[str, int] | None = None,
 ) -> MatchOutput:
-    """Pre-filter schemes, evaluate eligibility rules, and sort deterministically."""
+    """Pre-filter schemes, evaluate eligibility rules, rank via SAW, and pick next_question."""
     ref_date = today or date.today()
     raw_state = answers.get("state")
     user_state = raw_state if isinstance(raw_state, str) else None
 
-    eligible: list[EligibleSchemeResult] = []
+    rankables: list[RankableScheme] = []
     need_info: list[NeedInfoSchemeResult] = []
     not_eligible_count = 0
 
@@ -110,8 +117,8 @@ def match_schemes(
         name = scheme.name_kn if lang == "kn" else scheme.name_en
 
         if result.status == SchemeStatus.ELIGIBLE:
-            eligible.append(
-                EligibleSchemeResult(
+            rankables.append(
+                RankableScheme(
                     id=scheme.id,
                     code=scheme.code,
                     name=name,
@@ -119,7 +126,8 @@ def match_schemes(
                     benefit_type=scheme.benefit_type,
                     annual_benefit=scheme.annual_benefit_value,
                     deadline=scheme.deadline_date,
-                    score=0.0,
+                    is_rolling=scheme.is_rolling,
+                    difficulty=scheme.difficulty,
                     reasons=result.reasons,
                     is_sample=scheme.is_sample,
                 )
@@ -136,12 +144,39 @@ def match_schemes(
         else:
             not_eligible_count += 1
 
-    # Phase 1A placeholder ordering (replaced by SAW in Phase 2A)
-    eligible.sort(key=lambda s: (-s.annual_benefit, s.name))
+    ranked = rank_schemes(
+        rankables,
+        w_benefit=weights[0],
+        w_urgency=weights[1],
+        w_ease=weights[2],
+        today=ref_date,
+    )
+    eligible = [
+        EligibleSchemeResult(
+            id=r.id,
+            code=r.code,
+            name=r.name,
+            level=r.level,
+            benefit_type=r.benefit_type,
+            annual_benefit=r.annual_benefit,
+            deadline=r.deadline,
+            score=r.score,
+            score_breakdown=r.score_breakdown,
+            reasons=r.reasons,
+            is_sample=r.is_sample,
+        )
+        for r in ranked
+    ]
+
     need_info.sort(key=lambda s: (len(s.missing), s.name))
+    next_q_code = select_next_question(
+        [n.missing for n in need_info],
+        display_order_map=display_order_map,
+    )
 
     return MatchOutput(
         eligible=eligible,
         need_info=need_info,
+        next_question_code=next_q_code,
         not_eligible_count=not_eligible_count,
     )

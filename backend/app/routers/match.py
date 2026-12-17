@@ -9,12 +9,21 @@ from sqlalchemy.orm import Session, joinedload
 from app.db import get_db
 from app.engine.matcher import SchemeSpec, match_schemes
 from app.engine.rules import RuleSpec
-from app.models import Attribute, EligibilityRule, Persona, Scheme, SchemePersona
+from app.models import (
+    Attribute,
+    EligibilityRule,
+    Persona,
+    PersonaAttribute,
+    PersonaWeight,
+    Scheme,
+    SchemePersona,
+)
 from app.schemas import (
     EligibleSchemeOut,
     MatchRequest,
     MatchResponse,
     NeedInfoSchemeOut,
+    QuestionOut,
 )
 
 router = APIRouter(tags=["match"])
@@ -75,7 +84,7 @@ def _validate_answers(
 
 @router.post("/match", response_model=MatchResponse)
 def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
-    """Evaluate scheme eligibility deterministically for a persona and answer map."""
+    """Evaluate scheme eligibility deterministically, rank via SAW, and suggest next_question."""
     persona = db.scalar(select(Persona).where(Persona.code == payload.persona))
     if persona is None:
         raise HTTPException(
@@ -89,6 +98,24 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
     attributes = db.scalars(select(Attribute)).all()
     attr_by_code = {a.code: a for a in attributes}
     validated_answers = _validate_answers(payload.answers, attr_by_code)
+
+    pw = db.get(PersonaWeight, persona.id)
+    weights = (
+        (pw.w_benefit, pw.w_urgency, pw.w_ease)
+        if pw is not None
+        else (0.40, 0.25, 0.35)
+    )
+
+    persona_attrs = (
+        db.scalars(
+            select(PersonaAttribute)
+            .options(joinedload(PersonaAttribute.attribute))
+            .where(PersonaAttribute.persona_id == persona.id)
+        )
+        .unique()
+        .all()
+    )
+    display_order_map = {pa.attribute.code: pa.display_order for pa in persona_attrs}
 
     schemes = (
         db.scalars(
@@ -116,6 +143,7 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
             is_active=s.is_active,
             is_sample=s.is_sample,
             persona_codes=frozenset(sp.persona.code for sp in s.personas),
+            difficulty=s.difficulty,
             rules=[
                 RuleSpec(
                     group_no=r.group_no,
@@ -136,7 +164,29 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
         persona_code=persona.code,
         answers=validated_answers,
         lang=payload.lang,
+        weights=weights,
+        display_order_map=display_order_map,
     )
+
+    next_question_out: QuestionOut | None = None
+    if result.next_question_code and result.next_question_code in attr_by_code:
+        attr = attr_by_code[result.next_question_code]
+        pa_match = next(
+            (pa for pa in persona_attrs if pa.attribute_id == attr.id), None
+        )
+        next_question_out = QuestionOut(
+            code=attr.code,
+            data_type=attr.data_type,
+            enum_options=attr.enum_options,
+            question=attr.question_kn if payload.lang == "kn" else attr.question_en,
+            question_en=attr.question_en,
+            question_kn=attr.question_kn,
+            help=attr.help_kn if payload.lang == "kn" else attr.help_en,
+            help_en=attr.help_en,
+            help_kn=attr.help_kn,
+            display_order=pa_match.display_order if pa_match else 999,
+            is_core=pa_match.is_core if pa_match else False,
+        )
 
     return MatchResponse(
         eligible=[
@@ -149,6 +199,7 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
                 annual_benefit=s.annual_benefit,
                 deadline=s.deadline,
                 score=s.score,
+                score_breakdown=s.score_breakdown,
                 reasons=s.reasons,
                 is_sample=s.is_sample,
             )
@@ -163,6 +214,6 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
             )
             for s in result.need_info
         ],
-        next_question=None,
+        next_question=next_question_out,
         not_eligible_count=result.not_eligible_count,
     )

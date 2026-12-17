@@ -24,11 +24,11 @@ def test_golden_01_high_merit_sc_engineering_student_ka(seeded_client):
     )
     assert res.status_code == 200
     body = res.json()
-    # Sorted by annual_benefit desc: CSR Tech (50k), Merit (30k), State KA (18k), Open (5k)
+    # Ranked by SAW (CSR Tech 0.475 > State KA 0.4086 > Merit 0.3819 > Open 0.37)
     assert [s["code"] for s in body["eligible"]] == [
         "SMP_STU_CSR_TECH",
-        "SMP_STU_MERIT",
         "SMP_STU_STATE_KA",
+        "SMP_STU_MERIT",
         "SMP_GEN_OPEN",
     ]
     assert body["need_info"] == []
