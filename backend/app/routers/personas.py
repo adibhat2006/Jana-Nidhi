@@ -1,12 +1,14 @@
 """Persona and question endpoints."""
 
-from typing import Annotated, Literal
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from app.config import pick_localized
 from app.db import get_db
+from app.deps import get_validated_lang
 from app.models import Persona, PersonaAttribute
 from app.schemas import PersonaOut, QuestionOut
 
@@ -16,7 +18,7 @@ router = APIRouter(prefix="/personas", tags=["personas"])
 @router.get("", response_model=list[PersonaOut])
 def list_personas(
     db: Annotated[Session, Depends(get_db)],
-    lang: Annotated[Literal["en", "kn"], Query()] = "en",
+    lang: Annotated[str, Depends(get_validated_lang)],
 ):
     """Return all citizen personas with localized names."""
     personas = db.scalars(select(Persona).order_by(Persona.id)).all()
@@ -24,7 +26,7 @@ def list_personas(
         PersonaOut(
             id=p.id,
             code=p.code,
-            name=p.name_kn if lang == "kn" else p.name_en,
+            name=pick_localized(lang, p.name_en, p.name_kn) or p.name_en,
             name_en=p.name_en,
             name_kn=p.name_kn,
         )
@@ -36,7 +38,7 @@ def list_personas(
 def get_persona_questions(
     code: str,
     db: Annotated[Session, Depends(get_db)],
-    lang: Annotated[Literal["en", "kn"], Query()] = "en",
+    lang: Annotated[str, Depends(get_validated_lang)],
 ):
     """Return ordered bilingual questions for the given persona code."""
     persona = db.scalar(select(Persona).where(Persona.code == code))
@@ -68,10 +70,11 @@ def get_persona_questions(
                 code=attr.code,
                 data_type=attr.data_type,
                 enum_options=attr.enum_options,
-                question=attr.question_kn if lang == "kn" else attr.question_en,
+                question=pick_localized(lang, attr.question_en, attr.question_kn)
+                or attr.question_en,
                 question_en=attr.question_en,
                 question_kn=attr.question_kn,
-                help=attr.help_kn if lang == "kn" else attr.help_en,
+                help=pick_localized(lang, attr.help_en, attr.help_kn),
                 help_en=attr.help_en,
                 help_kn=attr.help_kn,
                 display_order=mapping.display_order,

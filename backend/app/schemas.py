@@ -3,7 +3,9 @@
 from datetime import date
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.config import SUPPORTED_LANGUAGES
 
 
 class PersonaOut(BaseModel):
@@ -36,9 +38,19 @@ class MatchRequest(BaseModel):
     """Stateless eligibility matching request."""
 
     persona: str = Field(..., min_length=1, max_length=64)
-    lang: Literal["en", "kn"] = "en"
+    lang: str = "en"
     answers: dict[str, Any] = Field(default_factory=dict)
     tags: list[str] | None = None
+
+    @field_validator("lang")
+    @classmethod
+    def validate_lang(cls, value: str) -> str:
+        """Ensure lang is in SUPPORTED_LANGUAGES."""
+        if value not in SUPPORTED_LANGUAGES:
+            raise ValueError(
+                f"Unsupported language '{value}'. Supported: {SUPPORTED_LANGUAGES}"
+            )
+        return value
 
 
 class EligibleSchemeOut(BaseModel):

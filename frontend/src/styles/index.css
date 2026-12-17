@@ -448,3 +448,111 @@ summary:focus-visible {
   background-color: #edf2f7;
   color: #2d3748;
 }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.lang-select {
+  min-height: 48px;
+  padding: 0.4rem 0.75rem;
+  border: 2px solid #ffffff;
+  border-radius: 6px;
+  background-color: #1a365d;
+  color: #ffffff;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.lang-select:focus-visible {
+  outline: 3px solid #ecc94b;
+  outline-offset: 2px;
+}
+
+.score-badge {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  background: #ebf8ff;
+  color: #1a365d;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.score-breakdown {
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+  color: #2d3748;
+}
+
+.score-breakdown summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.assistant-card {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  background: #ebf8ff;
+  border: 2px solid #3182ce;
+  border-radius: 10px;
+}
+
+.assistant-card h3 {
+  margin-top: 0;
+}
+
+.detail-description {
+  margin: 0.75rem 0 1rem;
+}
+
+.detail-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  padding: 0.75rem;
+  background: #f7fafc;
+  border-radius: 8px;
+}
+
+@media (min-width: 640px) {
+  .detail-meta-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.detail-section {
+  margin: 1.25rem 0;
+}
+
+.detail-section h3 {
+  margin-bottom: 0.5rem;
+}
+
+.detail-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.detail-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.detail-verified {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+}

@@ -2,6 +2,17 @@
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+SUPPORTED_LANGUAGES: tuple[str, ...] = ("en", "kn", "hi")
+
+
+def pick_localized(
+    lang: str, en_value: str | None, kn_value: str | None = None
+) -> str | None:
+    """Return localized text for `lang`, falling back to English when unavailable."""
+    if lang == "kn" and kn_value:
+        return kn_value
+    return en_value
+
 
 class Settings(BaseSettings):
     """Runtime settings for the Jana-Nidhi backend."""

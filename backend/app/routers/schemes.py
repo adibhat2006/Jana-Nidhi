@@ -1,12 +1,14 @@
 """Scheme detail endpoint."""
 
-from typing import Annotated, Literal
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from app.config import pick_localized
 from app.db import get_db
+from app.deps import get_validated_lang
 from app.models import EligibilityRule, Scheme, SchemeDocument, SchemePersona
 from app.schemas import SchemeDetailOut, SchemeDocumentOut, SchemeRuleOut
 
@@ -17,7 +19,7 @@ router = APIRouter(prefix="/schemes", tags=["schemes"])
 def get_scheme_detail(
     scheme_id: int,
     db: Annotated[Session, Depends(get_db)],
-    lang: Annotated[Literal["en", "kn"], Query()] = "en",
+    lang: Annotated[str, Depends(get_validated_lang)],
 ):
     """Return full bilingual scheme details, required documents, and eligibility rules."""
     scheme = (
@@ -47,7 +49,8 @@ def get_scheme_detail(
         [
             SchemeDocumentOut(
                 id=sd.document.id,
-                name=sd.document.name_kn if lang == "kn" else sd.document.name_en,
+                name=pick_localized(lang, sd.document.name_en, sd.document.name_kn)
+                or sd.document.name_en,
                 name_en=sd.document.name_en,
                 name_kn=sd.document.name_kn,
                 is_mandatory=sd.is_mandatory,
@@ -64,7 +67,7 @@ def get_scheme_detail(
                 attribute_code=r.attribute.code,
                 operator=r.operator,
                 value=r.value_json,
-                reason=r.reason_kn if lang == "kn" else r.reason_en,
+                reason=pick_localized(lang, r.reason_en, r.reason_kn) or r.reason_en,
                 reason_en=r.reason_en,
                 reason_kn=r.reason_kn,
             )
@@ -76,10 +79,11 @@ def get_scheme_detail(
     return SchemeDetailOut(
         id=scheme.id,
         code=scheme.code,
-        name=scheme.name_kn if lang == "kn" else scheme.name_en,
+        name=pick_localized(lang, scheme.name_en, scheme.name_kn) or scheme.name_en,
         name_en=scheme.name_en,
         name_kn=scheme.name_kn,
-        description=scheme.description_kn if lang == "kn" else scheme.description_en,
+        description=pick_localized(lang, scheme.description_en, scheme.description_kn)
+        or scheme.description_en,
         description_en=scheme.description_en,
         description_kn=scheme.description_kn,
         level=scheme.level,

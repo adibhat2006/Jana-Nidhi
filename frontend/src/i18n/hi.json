@@ -1,0 +1,96 @@
+{
+  "app": {
+    "title": "Jana-Nidhi / ಜನ-ನಿಧಿ",
+    "subtitle": "एकीकृत नागरिक कल्याण एवं योजना खोज मंच"
+  },
+  "language": {
+    "label": "भाषा"
+  },
+  "common": {
+    "loading": "लोड हो रहा है...",
+    "retry": "पुनः प्रयास करें",
+    "back": "पीछे",
+    "next": "आगे",
+    "yes": "हाँ",
+    "no": "नहीं",
+    "startOver": "फिर से शुरू करें",
+    "viewDetails": "विवरण देखें"
+  },
+  "landing": {
+    "heading": "आप किसके लिए योजनाएँ खोज रहे हैं?",
+    "subheading": "कुछ त्वरित प्रश्नों के उत्तर देने के लिए अपनी उपयुक्त श्रेणी चुनें।",
+    "loadError": "नागरिक श्रेणियाँ लोड नहीं हो सकीं। कृपया पुनः प्रयास करें।",
+    "empty": "अभी कोई नागरिक श्रेणी उपलब्ध नहीं है।",
+    "healthLink": "सिस्टम स्थिति"
+  },
+  "wizard": {
+    "progress": "प्रश्न {{current}} / {{total}}",
+    "preferNotToSay": "बताना नहीं चाहते",
+    "submit": "उपयुक्त योजनाएँ देखें",
+    "loadError": "इस श्रेणी के प्रश्न लोड नहीं हो सके।",
+    "empty": "इस श्रेणी के लिए कोई प्रश्न नहीं मिला।",
+    "numberPlaceholder": "संख्या दर्ज करें",
+    "customIncomeLabel": "या सटीक राशि दर्ज करें (INR)"
+  },
+  "results": {
+    "heading": "आपकी उपयुक्त योजनाएँ",
+    "eligibleCount_one": "{{count}} पात्र योजना मिली",
+    "eligibleCount_other": "{{count}} पात्र योजनाएँ मिलीं",
+    "noEligible": "अभी तक कोई पूर्णतः उपयुक्त योजना नहीं मिली। नीचे और प्रश्नों के उत्तर दें।",
+    "whyMatched": "आप क्यों पात्र हैं",
+    "annualBenefit": "वार्षिक लाभ: ₹{{amount}}",
+    "rollingDeadline": "निरंतर / खुला",
+    "deadline": "अंतिम तिथि: {{date}}",
+    "scoreLabel": "मिलान स्कोर: {{score}}%",
+    "scoreBreakdown": "इस रैंक की गणना कैसे की गई",
+    "benefitScore": "लाभ मूल्य: {{val}} (भार {{weight}}%)",
+    "urgencyScore": "समय-सीमा तात्कालिकता: {{val}} (भार {{weight}}%)",
+    "easeScore": "आवेदन की सरलता: {{val}} (भार {{weight}}%)",
+    "assistantHeading": "और योजनाएँ अनलॉक करें",
+    "assistantHint": "अधूरी जानकारी वाली योजनाओं की जाँच के लिए इस एक प्रश्न का उत्तर दें:",
+    "assistantApply": "परिणाम अपडेट करें",
+    "filterAll": "सभी",
+    "filterCentral": "केंद्र",
+    "filterState": "राज्य",
+    "filterPrivate": "निजी",
+    "filterCsr": "CSR",
+    "needInfoHeading": "अधिक जानकारी आवश्यक ({{count}})",
+    "needInfoHint": "शेष प्रश्नों के उत्तर देने पर ये योजनाएँ लागू हो सकती हैं।",
+    "missingLabel": "आवश्यक जानकारी: {{fields}}",
+    "answerMore": "शेष प्रश्नों के उत्तर दें",
+    "notEligibleCount": "{{count}} योजना(एँ) आपकी प्रोफ़ाइल से मेल नहीं खातीं।",
+    "loadError": "अभी योजनाओं का मूल्यांकन नहीं हो सका। कृपया पुनः प्रयास करें।",
+    "eligibleBadge": "पात्र",
+    "needInfoBadge": "जानकारी आवश्यक"
+  },
+  "banners": {
+    "sampleData": "प्रदर्शन के लिए नमूना डेटा - आवेदन करने से पहले आधिकारिक पोर्टल पर सत्यापित करें",
+    "disclaimer": "यह केवल प्रारंभिक पात्रता मार्गदर्शिका है, आधिकारिक सरकारी निर्णय नहीं।"
+  },
+  "schemeDetail": {
+    "level": "स्तर: {{level}}",
+    "state": "राज्य: {{state}}",
+    "allStates": "सम्पूर्ण भारत",
+    "provider": "प्रदाता: {{provider}}",
+    "documentsHeading": "आवश्यक दस्तावेज़",
+    "mandatory": "अनिवार्य",
+    "optional": "वैकल्पिक",
+    "rulesHeading": "पात्रता मानदंड",
+    "noRules": "बिना किसी अतिरिक्त शर्त के सभी पात्र श्रेणियों के लिए खुला।",
+    "applyLink": "आधिकारिक पोर्टल पर जाएँ",
+    "sourceLink": "आधिकारिक स्रोत",
+    "lastVerified": "अंतिम सत्यापन: {{date}}",
+    "notFound": "योजना नहीं मिली।",
+    "loadError": "योजना का विवरण लोड नहीं हो सका। कृपया पुनः प्रयास करें।",
+    "backToResults": "परिणामों पर वापस जाएँ"
+  },
+  "home": {
+    "heading": "सिस्टम स्वास्थ्य जाँच",
+    "description": "फ़्रंटएंड, बैकएंड API और डेटाबेस के बीच कनेक्शन की जाँच हो रही है।",
+    "checking": "बैकएंड स्थिति की जाँच हो रही है...",
+    "backendOk": "बैकएंड ठीक है (Backend OK)",
+    "backendError": "बैकएंड से संपर्क नहीं हो सका या डेटाबेस त्रुटि",
+    "databaseConnected": "डेटाबेस जुड़ा हुआ है",
+    "databaseDisconnected": "डेटाबेस डिस्कनेक्ट है"
+  }
+}

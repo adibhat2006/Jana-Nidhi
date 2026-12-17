@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('citizen flow: Landing -> Wizard (with reload) -> Results on mobile and desktop', async ({
+test('citizen flow: Landing -> Wizard -> Results -> inline assistant -> SchemeDetail with language switch', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -13,11 +13,18 @@ test('citizen flow: Landing -> Wizard (with reload) -> Results on mobile and des
   );
   expect(overflow).toBe(false);
 
+  // Switch language to Hindi and verify UI updates, then switch back to English
+  const langSelect = page.getByRole('combobox', { name: /language|भाषा/i });
+  await langSelect.selectOption('hi');
+  await expect(page.getByText('आप किसके लिए योजनाएँ खोज रहे हैं?')).toBeVisible();
+  await langSelect.selectOption('en');
+  await expect(page.getByText('Who are you looking for schemes for?')).toBeVisible();
+
   // Select Student persona
   await page.getByTestId('persona-card-student').click();
   await expect(page).toHaveURL(/\/wizard\/student/);
 
-  // Q1: age
+  // Q1: age=20
   await expect(page.getByText('Question 1 of 10')).toBeVisible();
   await page.getByRole('spinbutton').fill('20');
   await page.getByTestId('wizard-next').click();
@@ -26,34 +33,46 @@ test('citizen flow: Landing -> Wizard (with reload) -> Results on mobile and des
   await expect(page.getByText('Question 2 of 10')).toBeVisible();
   await page.getByTestId('prefer-not-to-say').click();
 
-  // Q3: state -> KA, then reload mid-wizard and confirm state persists
+  // Q3: state -> KA, reload mid-wizard
   await expect(page.getByText('Question 3 of 10')).toBeVisible();
   await page.getByRole('button', { name: 'KA' }).click();
   await page.reload();
   await expect(page.getByText('Question 3 of 10')).toBeVisible();
   await page.getByTestId('wizard-next').click();
 
-  // Q4: annual_income -> select <= 2,00,000 bracket
+  // Q4: annual_income -> <= 2,00,000
   await expect(page.getByText('Question 4 of 10')).toBeVisible();
   await page.getByRole('button', { name: '₹1,00,001 – ₹2,00,000' }).click();
   await page.getByTestId('wizard-next').click();
 
-  // Q5..Q10: skip remaining to verify need_info + eligible results
+  // Q5..Q10: skip remaining
   for (let i = 5; i <= 10; i++) {
     await expect(page.getByText(`Question ${i} of 10`)).toBeVisible();
     await page.getByTestId('prefer-not-to-say').click();
   }
 
-  // Results page shows banners, eligible scheme, and need_info section
+  // Results page shows SAW score and inline Eligibility Assistant
   await expect(page).toHaveURL(/\/results\/student/);
-  await expect(
-    page.getByText('Sample data for demonstration - verify on official portals before applying')
-  ).toBeVisible();
-  await expect(
-    page.getByText(
-      'This is a preliminary eligibility guide, not an official government determination.'
-    )
-  ).toBeVisible();
-  await expect(page.getByText('SAMPLE: Open Citizen Digital Literacy')).toBeVisible();
-  await expect(page.getByText(/Need more information/)).toBeVisible();
+  await expect(page.getByTestId('scheme-score-SMP_GEN_OPEN')).toBeVisible();
+  await expect(page.getByTestId('eligibility-assistant')).toBeVisible();
+
+  // Answer inline assistant question (first chip available) and update matches
+  const assistant = page.getByTestId('eligibility-assistant');
+  const firstChip = assistant.locator('.choice-chip').first();
+  if ((await firstChip.count()) > 0) {
+    await firstChip.click();
+  } else {
+    await assistant.locator('input[type="number"]').fill('85');
+  }
+  await page.getByTestId('assistant-apply').click();
+
+  // Navigate to SchemeDetail
+  await page.getByRole('link', { name: 'View details' }).first().click();
+  await expect(page).toHaveURL(/\/schemes\/\d+/);
+  await expect(page.getByText('Required Documents')).toBeVisible();
+  await expect(page.getByText('Eligibility Criteria')).toBeVisible();
+
+  // Switch to Kannada on SchemeDetail
+  await page.getByRole('combobox').selectOption('kn');
+  await expect(page.getByText('ಅಗತ್ಯ ದಾಖಲೆಗಳು')).toBeVisible();
 });

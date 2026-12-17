@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from app.config import pick_localized
 from app.db import get_db
 from app.engine.matcher import SchemeSpec, match_schemes
 from app.engine.rules import RuleSpec
@@ -178,10 +179,11 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
             code=attr.code,
             data_type=attr.data_type,
             enum_options=attr.enum_options,
-            question=attr.question_kn if payload.lang == "kn" else attr.question_en,
+            question=pick_localized(payload.lang, attr.question_en, attr.question_kn)
+            or attr.question_en,
             question_en=attr.question_en,
             question_kn=attr.question_kn,
-            help=attr.help_kn if payload.lang == "kn" else attr.help_en,
+            help=pick_localized(payload.lang, attr.help_en, attr.help_kn),
             help_en=attr.help_en,
             help_kn=attr.help_kn,
             display_order=pa_match.display_order if pa_match else 999,

@@ -44,3 +44,7 @@ export function postMatch({ persona, lang = 'en', answers = {} }) {
     body: JSON.stringify({ persona, lang, answers }),
   });
 }
+
+export function getSchemeDetail(id, lang = 'en') {
+  return requestJson(`/schemes/${encodeURIComponent(id)}?lang=${encodeURIComponent(lang)}`);
+}

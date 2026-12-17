@@ -6,7 +6,7 @@
 | 1A | Core Database, Seed & Deterministic Engine | Complete (Pending Audit) | [phase-1a-audit.md](audits/phase-1a-audit.md) | [phase-1a.md](phase-reports/phase-1a.md) |
 | 1B | Landing, Wizard & Basic Results UI | Complete (Pending Audit) | [phase-1b-audit.md](audits/phase-1b-audit.md) | [phase-1b.md](phase-reports/phase-1b.md) |
 | 2A | SAW Ranking, Assistant & Bilingual Explainability | Complete (Pending Audit) | [phase-2a-audit.md](audits/phase-2a-audit.md) | [phase-2a.md](phase-reports/phase-2a.md) |
-| 2B | Full Results UI, Filters, Kannada & Accessibility | Pending | - | - |
+| 2B | Full Results UI, Filters, Kannada & Accessibility | Complete (Pending Audit) | [phase-2b-audit.md](audits/phase-2b-audit.md) | [phase-2b.md](phase-reports/phase-2b.md) |
 | 3A | Admin Auth, CRUD API & Reminders Scheduler | Pending | - | - |
 | 3B | Admin Panel UI & Rule Builder | Pending | - | - |
 | 4 | Polish, Additional Personas, Performance & Docs | Pending | - | - |

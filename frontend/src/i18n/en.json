@@ -4,9 +4,7 @@
     "subtitle": "Unified Citizen Welfare & Scheme Discovery Platform"
   },
   "language": {
-    "label": "Language",
-    "english": "English",
-    "kannada": "ಕನ್ನಡ"
+    "label": "Language"
   },
   "common": {
     "loading": "Loading...",
@@ -43,6 +41,19 @@
     "annualBenefit": "Annual benefit: ₹{{amount}}",
     "rollingDeadline": "Rolling / Open",
     "deadline": "Deadline: {{date}}",
+    "scoreLabel": "Match score: {{score}}%",
+    "scoreBreakdown": "How this rank was calculated",
+    "benefitScore": "Benefit value: {{val}} (weight {{weight}}%)",
+    "urgencyScore": "Deadline urgency: {{val}} (weight {{weight}}%)",
+    "easeScore": "Ease of applying: {{val}} (weight {{weight}}%)",
+    "assistantHeading": "Unlock more schemes",
+    "assistantHint": "Answer this one question to resolve schemes that need more information:",
+    "assistantApply": "Update matches",
+    "filterAll": "All",
+    "filterCentral": "Central",
+    "filterState": "State",
+    "filterPrivate": "Private",
+    "filterCsr": "CSR",
     "needInfoHeading": "Need more information ({{count}})",
     "needInfoHint": "These schemes may apply to you if you answer the missing questions.",
     "missingLabel": "Missing: {{fields}}",
@@ -57,8 +68,20 @@
     "disclaimer": "This is a preliminary eligibility guide, not an official government determination."
   },
   "schemeDetail": {
-    "placeholderTitle": "Scheme Details",
-    "placeholderBody": "Full scheme details, document checklist, and official links will be available in the next update.",
+    "level": "Level: {{level}}",
+    "state": "State: {{state}}",
+    "allStates": "All India",
+    "provider": "Provider: {{provider}}",
+    "documentsHeading": "Required Documents",
+    "mandatory": "Mandatory",
+    "optional": "Optional",
+    "rulesHeading": "Eligibility Criteria",
+    "noRules": "Open to all eligible personas with no extra restrictions.",
+    "applyLink": "Visit official portal",
+    "sourceLink": "Official source",
+    "lastVerified": "Last verified: {{date}}",
+    "notFound": "Scheme not found.",
+    "loadError": "Could not load scheme details. Please try again.",
     "backToResults": "Back to results"
   },
   "home": {

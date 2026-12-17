@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
+import { SUPPORTED_LANGUAGES } from '../src/i18n/languages';
 
 function flattenKeys(obj, prefix = '') {
   const keys = [];
@@ -16,23 +17,24 @@ function flattenKeys(obj, prefix = '') {
   return keys.sort();
 }
 
-test('en.json and kn.json have matching keys and at least 5 keys', () => {
-  const i18nDir = path.resolve(import.meta.dirname, '..', 'src', 'i18n');
-  const en = JSON.parse(fs.readFileSync(path.join(i18nDir, 'en.json'), 'utf8'));
-  const kn = JSON.parse(fs.readFileSync(path.join(i18nDir, 'kn.json'), 'utf8'));
+test('all SUPPORTED_LANGUAGES have matching keys and at least 5 keys', () => {
+  assert.ok(SUPPORTED_LANGUAGES.length >= 2, 'Expected at least 2 configured languages');
+  const baseKeys = flattenKeys(SUPPORTED_LANGUAGES[0].resources);
+  assert.ok(baseKeys.length >= 5, `Expected at least 5 i18n keys, found ${baseKeys.length}`);
 
-  const enKeys = flattenKeys(en);
-  const knKeys = flattenKeys(kn);
-
-  assert.ok(enKeys.length >= 5, `Expected at least 5 i18n keys, found ${enKeys.length}`);
-  assert.deepEqual(enKeys, knKeys, 'English and Kannada translation keys must match');
+  for (const lang of SUPPORTED_LANGUAGES.slice(1)) {
+    const langKeys = flattenKeys(lang.resources);
+    assert.deepEqual(
+      langKeys,
+      baseKeys,
+      `Translation keys for '${lang.code}' must match '${SUPPORTED_LANGUAGES[0].code}'`
+    );
+  }
 });
 
-test('all t() keys used in src/ exist in en.json and kn.json', () => {
+test('all t() keys used in src/ exist in en.json', () => {
   const srcDir = path.resolve(import.meta.dirname, '..', 'src');
-  const en = JSON.parse(fs.readFileSync(path.join(srcDir, 'i18n', 'en.json'), 'utf8'));
-  const enKeys = new Set(flattenKeys(en));
-  // i18next plural suffixes (_one, _other) resolve from base key
+  const enKeys = new Set(flattenKeys(SUPPORTED_LANGUAGES[0].resources));
   for (const k of [...enKeys]) {
     if (k.endsWith('_one') || k.endsWith('_other')) {
       enKeys.add(k.replace(/_(one|other)$/, ''));
