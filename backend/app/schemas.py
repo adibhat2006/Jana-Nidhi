@@ -34,6 +34,26 @@ class QuestionOut(BaseModel):
     is_core: bool
 
 
+class DynamicQuestionOut(BaseModel):
+    """Dynamic question field derived from active schemes' eligibility rules."""
+
+    field: str
+    code: str
+    input_type: Literal["number", "boolean", "select", "text"]
+    data_type: Literal["number", "boolean", "enum"]
+    options: list[str] | None = None
+    enum_options: list[str] | None = None
+    i18n_key: str
+    question: str
+    question_en: str
+    question_kn: str
+    help: str | None = None
+    help_en: str | None = None
+    help_kn: str | None = None
+    display_order: int
+    is_core: bool
+
+
 class MatchRequest(BaseModel):
     """Stateless eligibility matching request."""
 

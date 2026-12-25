@@ -24,6 +24,7 @@ app.add_middleware(
 )
 
 app.include_router(personas.router)
+app.include_router(personas.questions_router)
 app.include_router(match.router)
 app.include_router(schemes.router)
 app.include_router(reminders.router)

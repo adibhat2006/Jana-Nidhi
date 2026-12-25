@@ -67,6 +67,14 @@ export function getPersonaQuestions(code, lang = 'en') {
   );
 }
 
+export function getQuestions(persona, lang = 'en') {
+  const params = new URLSearchParams({ lang });
+  if (persona) {
+    params.set('persona', persona);
+  }
+  return requestJson(`/questions?${params.toString()}`);
+}
+
 export function postMatch({ persona, lang = 'en', answers = {} }) {
   return requestJson('/match', {
     method: 'POST',

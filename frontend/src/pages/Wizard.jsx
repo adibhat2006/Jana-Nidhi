@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import { getPersonaQuestions } from '../api/client';
+import { getQuestions } from '../api/client';
 import QuestionStep from '../components/QuestionStep';
 
 function storageKey(code) {
@@ -40,7 +40,7 @@ export default function Wizard() {
 
   const fetchQuestions = useCallback(() => {
     setQuestionsState({ loading: true, questions: [], error: false });
-    getPersonaQuestions(code, i18n.language)
+    getQuestions(code, i18n.language)
       .then((data) => {
         setQuestionsState({ loading: false, questions: data, error: false });
         setStep((prev) => (data.length > 0 ? Math.min(prev, data.length - 1) : 0));
@@ -64,17 +64,18 @@ export default function Wizard() {
 
   const handleAnswerChange = (newValue) => {
     if (!currentQuestion) return;
+    const fieldCode = currentQuestion.field || currentQuestion.code;
     if (newValue === undefined) {
       setAnswers((prev) => {
         const next = { ...prev };
-        delete next[currentQuestion.code];
+        delete next[fieldCode];
         return next;
       });
       return;
     }
     setAnswers((prev) => ({
       ...prev,
-      [currentQuestion.code]: newValue,
+      [fieldCode]: newValue,
     }));
   };
 
@@ -89,8 +90,9 @@ export default function Wizard() {
 
   const handlePreferNotToSay = () => {
     if (!currentQuestion) return;
+    const fieldCode = currentQuestion.field || currentQuestion.code;
     const nextAnswers = { ...answers };
-    delete nextAnswers[currentQuestion.code];
+    delete nextAnswers[fieldCode];
     setAnswers(nextAnswers);
     advanceOrSubmit(nextAnswers);
   };
@@ -152,7 +154,7 @@ export default function Wizard() {
 
       <QuestionStep
         question={currentQuestion}
-        value={answers[currentQuestion.code]}
+        value={answers[currentQuestion.field || currentQuestion.code]}
         onChange={handleAnswerChange}
       />
 

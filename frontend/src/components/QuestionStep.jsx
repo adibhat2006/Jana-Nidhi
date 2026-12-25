@@ -17,6 +17,14 @@ const INCOME_RANGES = [
 export default function QuestionStep({ question, value, onChange }) {
   const { t } = useTranslation();
 
+  const fieldCode = question.field || question.code;
+  const inputType =
+    question.input_type || (question.data_type === 'enum' ? 'select' : question.data_type);
+  const options = question.options || question.enum_options || [];
+  const questionLabel = question.i18n_key
+    ? t(question.i18n_key, { defaultValue: question.question })
+    : question.question;
+
   const handleNumberChange = (e) => {
     const raw = e.target.value;
     if (raw === '') {
@@ -31,11 +39,11 @@ export default function QuestionStep({ question, value, onChange }) {
 
   return (
     <div className="question-step">
-      <h2 className="question-title">{question.question}</h2>
+      <h2 className="question-title">{questionLabel}</h2>
       {question.help && <p className="question-help">{question.help}</p>}
 
-      {question.data_type === 'boolean' && (
-        <div className="chip-group" role="group" aria-label={question.question}>
+      {inputType === 'boolean' && (
+        <div className="chip-group" role="group" aria-label={questionLabel}>
           <button
             type="button"
             className={`choice-chip ${value === true ? 'selected' : ''}`}
@@ -55,9 +63,9 @@ export default function QuestionStep({ question, value, onChange }) {
         </div>
       )}
 
-      {question.data_type === 'enum' && (
-        <div className="chip-group" role="group" aria-label={question.question}>
-          {(question.enum_options || []).map((option) => (
+      {inputType === 'select' && (
+        <div className="chip-group" role="group" aria-label={questionLabel}>
+          {options.map((option) => (
             <button
               key={option}
               type="button"
@@ -71,9 +79,9 @@ export default function QuestionStep({ question, value, onChange }) {
         </div>
       )}
 
-      {question.data_type === 'number' && question.code === 'annual_income' && (
+      {inputType === 'number' && fieldCode === 'annual_income' && (
         <div className="income-input-group">
-          <div className="chip-group" role="group" aria-label={question.question}>
+          <div className="chip-group" role="group" aria-label={questionLabel}>
             {INCOME_RANGES.map((range) => (
               <button
                 key={range.value}
@@ -100,15 +108,25 @@ export default function QuestionStep({ question, value, onChange }) {
         </div>
       )}
 
-      {question.data_type === 'number' && question.code !== 'annual_income' && (
+      {inputType === 'number' && fieldCode !== 'annual_income' && (
         <input
           type="number"
           className="number-input"
-          aria-label={question.question}
+          aria-label={questionLabel}
           min="0"
           value={value ?? ''}
           onChange={handleNumberChange}
           placeholder={t('wizard.numberPlaceholder')}
+        />
+      )}
+
+      {inputType === 'text' && (
+        <input
+          type="text"
+          className="text-input"
+          aria-label={questionLabel}
+          value={value ?? ''}
+          onChange={(e) => onChange(e.target.value || undefined)}
         />
       )}
     </div>
