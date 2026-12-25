@@ -1,10 +1,24 @@
 {
   "app": {
-    "title": "Jana-Nidhi / ಜನ-ನಿಧಿ",
+    "title": "जन-निधि",
     "subtitle": "एकीकृत नागरिक कल्याण एवं योजना खोज मंच"
+  },
+  "personas": {
+    "student": "छात्र",
+    "employee": "कर्मचारी / श्रमिक",
+    "senior_citizen": "वरिष्ठ नागरिक",
+    "farmer_entrepreneur": "किसान / उद्यमी",
+    "general": "सामान्य नागरिक"
   },
   "language": {
     "label": "भाषा"
+  },
+  "theme": {
+    "label": "रंग थीम",
+    "light": "लाइट",
+    "dark": "डार्क",
+    "switchToDark": "डार्क मोड में बदलें",
+    "switchToLight": "लाइट मोड में बदलें"
   },
   "common": {
     "loading": "लोड हो रहा है...",

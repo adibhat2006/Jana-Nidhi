@@ -44,6 +44,7 @@ test('all t() keys used in src/ exist in en.json', () => {
   const jsxFiles = [
     path.join(srcDir, 'components', 'Header.jsx'),
     path.join(srcDir, 'components', 'LanguageToggle.jsx'),
+    path.join(srcDir, 'components', 'ThemeToggle.jsx'),
     path.join(srcDir, 'components', 'QuestionStep.jsx'),
     path.join(srcDir, 'components', 'SchemeCard.jsx'),
     path.join(srcDir, 'pages', 'Home.jsx'),

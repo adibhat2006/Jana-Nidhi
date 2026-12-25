@@ -1,10 +1,24 @@
 {
   "app": {
-    "title": "Jana-Nidhi / ಜನ-ನಿಧಿ",
+    "title": "Jana-Nidhi",
     "subtitle": "Unified Citizen Welfare & Scheme Discovery Platform"
+  },
+  "personas": {
+    "student": "Student",
+    "employee": "Employee / Worker",
+    "senior_citizen": "Senior Citizen",
+    "farmer_entrepreneur": "Farmer / Entrepreneur",
+    "general": "General Citizen"
   },
   "language": {
     "label": "Language"
+  },
+  "theme": {
+    "label": "Color theme",
+    "light": "Light",
+    "dark": "Dark",
+    "switchToDark": "Switch to dark mode",
+    "switchToLight": "Switch to light mode"
   },
   "common": {
     "loading": "Loading...",

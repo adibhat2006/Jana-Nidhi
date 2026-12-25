@@ -1,10 +1,24 @@
 {
   "app": {
-    "title": "Jana-Nidhi / ಜನ-ನಿಧಿ",
+    "title": "ಜನ-ನಿಧಿ",
     "subtitle": "ಏಕೀಕೃತ ನಾಗರಿಕ ಕಲ್ಯಾಣ ಮತ್ತು ಯೋಜನೆಗಳ ಶೋಧನೆ ವೇದಿಕೆ"
+  },
+  "personas": {
+    "student": "ವಿದ್ಯಾರ್ಥಿ",
+    "employee": "ಉದ್ಯೋಗಿ / ಕಾರ್ಮಿಕ",
+    "senior_citizen": "ಹಿರಿಯ ನಾಗರಿಕ",
+    "farmer_entrepreneur": "ರೈತ / ಉದ್ಯಮಿ",
+    "general": "ಸಾಮಾನ್ಯ ನಾಗರಿಕ"
   },
   "language": {
     "label": "ಭಾಷೆ"
+  },
+  "theme": {
+    "label": "ಬಣ್ಣದ ಥೀಮ್",
+    "light": "ಬೆಳಕು",
+    "dark": "ಕತ್ತಲೆ",
+    "switchToDark": "ಡಾರ್ಕ್ ಮೋಡ್‌ಗೆ ಬದಲಾಯಿಸಿ",
+    "switchToLight": "ಲೈಟ್ ಮೋಡ್‌ಗೆ ಬದಲಾಯಿಸಿ"
   },
   "common": {
     "loading": "ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
