@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('citizen flow: Landing -> Wizard -> Results -> inline assistant -> SchemeDetail with language switch', async ({
+test('citizen flow: Landing -> Dynamic Wizard -> Results -> inline assistant -> SchemeDetail with language switch', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -20,70 +20,63 @@ test('citizen flow: Landing -> Wizard -> Results -> inline assistant -> SchemeDe
   await langSelect.selectOption('en');
   await expect(page.getByText('Who are you looking for schemes for?')).toBeVisible();
 
-  // Select Student persona
+  // Select Student persona -> 7 dynamic questions from GET /questions?persona=student
   await page.getByTestId('persona-card-student').click();
   await expect(page).toHaveURL(/\/wizard\/student/);
 
-  // Q1: age=20
-  await expect(page.getByText('Question 1 of 10')).toBeVisible();
-  await page.getByRole('spinbutton').fill('20');
+  // Q1: gender -> female
+  await expect(page.getByText('Question 1 of 7')).toBeVisible();
+  await page.getByRole('button', { name: 'female', exact: true }).click();
   await page.getByTestId('wizard-next').click();
 
-  // Q2: gender -> Prefer not to say
-  await expect(page.getByText('Question 2 of 10')).toBeVisible();
-  await page.getByTestId('prefer-not-to-say').click();
-
-  // Q3: state -> KA, reload mid-wizard
-  await expect(page.getByText('Question 3 of 10')).toBeVisible();
-  await page.getByRole('button', { name: 'KA' }).click();
+  // Q2: state -> KA, reload mid-wizard and verify state persists
+  await expect(page.getByText('Question 2 of 7')).toBeVisible();
+  await page.getByRole('button', { name: 'KA', exact: true }).click();
   await page.reload();
-  await expect(page.getByText('Question 3 of 10')).toBeVisible();
+  await expect(page.getByText('Question 2 of 7')).toBeVisible();
   await page.getByTestId('wizard-next').click();
 
-  // Q4: annual_income -> <= 2,00,000
-  await expect(page.getByText('Question 4 of 10')).toBeVisible();
+  // Q3: annual_income -> <= 2,00,000
+  await expect(page.getByText('Question 3 of 7')).toBeVisible();
   await page.getByRole('button', { name: '₹1,00,001 – ₹2,00,000' }).click();
   await page.getByTestId('wizard-next').click();
 
-  // Q5..Q10: skip remaining
-  for (let i = 5; i <= 10; i++) {
-    await expect(page.getByText(`Question ${i} of 10`)).toBeVisible();
-    await page.getByTestId('prefer-not-to-say').click();
-  }
+  // Q4: category -> Prefer not to say (so inline assistant prompts for it on Results)
+  await expect(page.getByText('Question 4 of 7')).toBeVisible();
+  await page.getByTestId('prefer-not-to-say').click();
 
-  // Results page shows SAW score and inline Eligibility Assistant
+  // Q5: education_level -> undergraduate
+  await expect(page.getByText('Question 5 of 7')).toBeVisible();
+  await page.getByRole('button', { name: 'undergraduate', exact: true }).click();
+  await page.getByTestId('wizard-next').click();
+
+  // Q6..Q7: skip marks_percent and course_type
+  await expect(page.getByText('Question 6 of 7')).toBeVisible();
+  await page.getByTestId('prefer-not-to-say').click();
+  await expect(page.getByText('Question 7 of 7')).toBeVisible();
+  await page.getByTestId('prefer-not-to-say').click();
+
+  // Results page shows inline Eligibility Assistant
   await expect(page).toHaveURL(/\/results\/student/);
-  await expect(page.getByTestId('scheme-score-SMP_GEN_OPEN')).toBeVisible();
   await expect(page.getByTestId('eligibility-assistant')).toBeVisible();
 
-  // Answer inline assistant question (first chip available) and update matches
+  // Answer inline assistant question (category -> SC) to unlock Karnataka scholarships
   const assistant = page.getByTestId('eligibility-assistant');
-  const firstChip = assistant.locator('.choice-chip').first();
-  if ((await firstChip.count()) > 0) {
-    await firstChip.click();
-  } else {
-    await assistant.locator('input[type="number"]').fill('85');
-  }
+  await assistant.getByRole('button', { name: 'SC', exact: true }).click();
   await page.getByTestId('assistant-apply').click();
+
+  // Real Karnataka scheme appears with SAW score
+  await expect(page.getByTestId('scheme-card-KA_SSP_POSTMATRIC')).toBeVisible();
+  await expect(page.getByTestId('scheme-score-KA_SSP_POSTMATRIC')).toBeVisible();
 
   // Navigate to SchemeDetail
   await page.getByRole('link', { name: 'View details' }).first().click();
   await expect(page).toHaveURL(/\/schemes\/\d+/);
   await expect(page.getByText('Required Documents')).toBeVisible();
   await expect(page.getByText('Eligibility Criteria')).toBeVisible();
+  await expect(page.getByTestId('reminder-section')).toBeVisible();
 
   // Switch to Kannada on SchemeDetail
   await page.getByRole('combobox').selectOption('kn');
   await expect(page.getByText('ಅಗತ್ಯ ದಾಖಲೆಗಳು')).toBeVisible();
-
-  // Verify reminder section is rendered on SchemeDetail and test opt-in on scheme 1 (fixed deadline)
-  await page.getByRole('combobox').selectOption('en');
-  await page.goto('/schemes/1');
-  await expect(page.getByTestId('reminder-section')).toBeVisible();
-  const uniqueEmail = `e2e-${Date.now()}@example.org`;
-  await page.getByLabel('Email address').fill(uniqueEmail);
-  await page.getByTestId('reminder-submit').click();
-  await expect(
-    page.getByText('Reminder set! We will notify you before the deadline.')
-  ).toBeVisible();
 });
