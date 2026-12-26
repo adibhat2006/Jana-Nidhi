@@ -66,7 +66,8 @@ def test_seed_real_schemes_is_idempotent_and_replaces_samples(tmp_path):
         assert len(schemes) == len(REAL_SCHEMES)
         assert all(s.is_sample is False for s in schemes)
         assert all(
-            bool(s.source_url) and s.last_verified_on is not None for s in schemes
+            bool(s.source_url) and s.verification_status == "unverified"
+            for s in schemes
         )
 
     engine.dispose()

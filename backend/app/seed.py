@@ -13,14 +13,18 @@ from app.db import SessionLocal
 from app.models import (
     Admin,
     Attribute,
+    AttributeTranslation,
     Document,
+    DocumentTranslation,
     EligibilityRule,
     Persona,
     PersonaAttribute,
     PersonaWeight,
+    RuleTranslation,
     Scheme,
     SchemeDocument,
     SchemePersona,
+    SchemeTranslation,
 )
 from app.services.auth import hash_password
 
@@ -89,6 +93,26 @@ def seed_all(db: Session, seed_dir: Path | None = None) -> None:
             attr.help_en = row["help_en"] or None
             attr.help_kn = row["help_kn"] or None
         db.flush()
+        for lang, q, h in [
+            ("en", attr.question_en, attr.help_en),
+            ("kn", attr.question_kn, attr.help_kn),
+        ]:
+            t = db.get(AttributeTranslation, (attr.id, lang))
+            needs_rev = lang == "kn" and ("[verify]" in q or "[verify]" in (h or ""))
+            if t is None:
+                db.add(
+                    AttributeTranslation(
+                        attribute_id=attr.id,
+                        lang=lang,
+                        question=q,
+                        help=h,
+                        needs_review=needs_rev,
+                    )
+                )
+            else:
+                t.question = q
+                t.help = h
+                t.needs_review = needs_rev
         attr_by_code[code] = attr
 
     # 3. Persona attributes
@@ -140,6 +164,21 @@ def seed_all(db: Session, seed_dir: Path | None = None) -> None:
         else:
             doc.name_kn = row["name_kn"].strip()
         db.flush()
+        for lang, name in [("en", doc.name_en), ("kn", doc.name_kn)]:
+            t = db.get(DocumentTranslation, (doc.id, lang))
+            needs_rev = lang == "kn" and "[verify]" in name
+            if t is None:
+                db.add(
+                    DocumentTranslation(
+                        document_id=doc.id,
+                        lang=lang,
+                        name=name,
+                        needs_review=needs_rev,
+                    )
+                )
+            else:
+                t.name = name
+                t.needs_review = needs_rev
         doc_by_name[name_en] = doc
 
     # 6. Sample schemes + scheme_personas
@@ -173,6 +212,26 @@ def seed_all(db: Session, seed_dir: Path | None = None) -> None:
             for k, v in fields.items():
                 setattr(scheme, k, v)
         db.flush()
+        for lang, s_name, s_desc in [
+            ("en", scheme.name_en, scheme.description_en),
+            ("kn", scheme.name_kn, scheme.description_kn),
+        ]:
+            t = db.get(SchemeTranslation, (scheme.id, lang))
+            needs_rev = lang == "kn" and ("[verify]" in s_name or "[verify]" in s_desc)
+            if t is None:
+                db.add(
+                    SchemeTranslation(
+                        scheme_id=scheme.id,
+                        lang=lang,
+                        name=s_name,
+                        description=s_desc,
+                        needs_review=needs_rev,
+                    )
+                )
+            else:
+                t.name = s_name
+                t.description = s_desc
+                t.needs_review = needs_rev
         scheme_by_code[code] = scheme
 
         target_persona_codes = {
@@ -202,17 +261,26 @@ def seed_all(db: Session, seed_dir: Path | None = None) -> None:
         db.flush()
         for row in rules_by_scheme.get(code, []):
             attr = attr_by_code[row["attribute_code"].strip()]
-            db.add(
-                EligibilityRule(
-                    scheme_id=scheme.id,
-                    group_no=int(row["group_no"]),
-                    attribute_id=attr.id,
-                    operator=row["operator"].strip(),
-                    value_json=_parse_json(row["value_json"]),
-                    reason_en=row["reason_en"].strip(),
-                    reason_kn=row["reason_kn"].strip(),
-                )
+            rule = EligibilityRule(
+                scheme_id=scheme.id,
+                group_no=int(row["group_no"]),
+                attribute_id=attr.id,
+                operator=row["operator"].strip(),
+                value_json=_parse_json(row["value_json"]),
+                reason_en=row["reason_en"].strip(),
+                reason_kn=row["reason_kn"].strip(),
             )
+            db.add(rule)
+            db.flush()
+            for lang, reason in [("en", rule.reason_en), ("kn", rule.reason_kn)]:
+                db.add(
+                    RuleTranslation(
+                        rule_id=rule.id,
+                        lang=lang,
+                        reason=reason,
+                        needs_review=(lang == "kn" and "[verify]" in reason),
+                    )
+                )
 
     # 8. Sample scheme documents
     for row in _read_csv(base / "sample_scheme_documents.csv"):

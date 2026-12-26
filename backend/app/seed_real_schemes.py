@@ -1,4 +1,4 @@
-"""Idempotent seed script for verified Central & Karnataka government schemes.
+"""Idempotent seed script for Central & Karnataka government schemes.
 
 Usage:
     python -m app.seed_real_schemes
@@ -6,7 +6,6 @@ Usage:
 
 import csv
 import json
-from datetime import date
 from pathlib import Path
 
 from sqlalchemy import select
@@ -15,18 +14,131 @@ from sqlalchemy.orm import Session
 from app.db import SessionLocal
 from app.models import (
     Attribute,
+    AttributeTranslation,
     Document,
+    DocumentTranslation,
     EligibilityRule,
     Persona,
     PersonaAttribute,
     PersonaWeight,
+    RuleTranslation,
     Scheme,
     SchemeDocument,
     SchemePersona,
+    SchemeTranslation,
 )
 
 DEFAULT_SEED_DIR = Path(__file__).resolve().parent.parent / "seed"
-VERIFIED_DATE = date(2026, 12, 25)
+
+# Short, low-risk Hindi translations for attribute questions/help and document names (needs_review=True).
+_HI_ATTR_TRANSLATIONS: dict[str, tuple[str, str | None]] = {
+    "age": ("आपकी आयु (वर्षों में) क्या है?", "वर्षों में अपनी पूर्ण आयु दर्ज करें।"),
+    "gender": ("आपका लिंग क्या है?", "अपना लिंग चुनें।"),
+    "state": ("आप किस राज्य में रहते हैं?", "अपना निवास राज्य चुनें।"),
+    "district": ("आप किस जिले में रहते हैं?", "अपना जिला चुनें।"),
+    "annual_income": (
+        "आपके परिवार की वार्षिक आय (INR में) क्या है?",
+        "परिवार की कुल वार्षिक आय।",
+    ),
+    "category": (
+        "आपकी सामाजिक श्रेणी क्या है?",
+        "आधिकारिक रिकॉर्ड के अनुसार श्रेणी चुनें।",
+    ),
+    "is_bpl": (
+        "क्या आप गरीबी रेखा से नीचे (BPL) परिवार से हैं?",
+        "मान्य BPL कार्ड होने पर हाँ चुनें।",
+    ),
+    "is_disabled": (
+        "क्या आप दिव्यांग व्यक्ति हैं?",
+        "दिव्यांग प्रमाणपत्र होने पर हाँ चुनें।",
+    ),
+    "is_minority": (
+        "क्या आप अधिसूचित अल्पसंख्यक समुदाय से हैं?",
+        "लागू होने पर हाँ चुनें।",
+    ),
+    "is_widow": ("क्या आप विधवा हैं?", "लागू होने पर हाँ चुनें।"),
+    "education_level": (
+        "आपका वर्तमान या उच्चतम शिक्षा स्तर क्या है?",
+        "वर्तमान या पूर्ण शिक्षा स्तर चुनें।",
+    ),
+    "year_of_study": (
+        "आप अपने वर्तमान पाठ्यक्रम के किस वर्ष में हैं?",
+        "प्रथम वर्ष के लिए 1 आदि दर्ज करें।",
+    ),
+    "marks_percent": (
+        "आपने पिछली परीक्षा में कितने प्रतिशत अंक प्राप्त किए?",
+        "0 से 100 के बीच संख्या दर्ज करें।",
+    ),
+    "institution_type": (
+        "आप किस प्रकार के शैक्षणिक संस्थान में पढ़ते हैं?",
+        "सरकारी, सहायता प्राप्त या निजी चुनें।",
+    ),
+    "course_type": (
+        "आप किस प्रकार के पाठ्यक्रम में नामांकित हैं?",
+        "निकटतम पाठ्यक्रम श्रेणी चुनें।",
+    ),
+    "occupation_sector": (
+        "आप किस व्यवसाय क्षेत्र में काम करते हैं?",
+        "अपना मुख्य कार्य क्षेत्र चुनें।",
+    ),
+    "employment_status": (
+        "आपकी वर्तमान रोज़गार स्थिति क्या है?",
+        "अपनी वर्तमान स्थिति चुनें।",
+    ),
+    "monthly_wage": (
+        "आपका मासिक वेतन या मजदूरी (INR में) क्या है?",
+        "अपनी मासिक आय दर्ज करें।",
+    ),
+    "land_acres": (
+        "आपके पास कितनी एकड़ कृषि भूमि है या आप खेती करते हैं?",
+        "भूमि न होने पर 0 दर्ज करें।",
+    ),
+    "farmer_type": (
+        "आपकी किसान श्रेणी क्या है?",
+        "भूमि मालिक, बटाईदार या कृषि श्रमिक चुनें।",
+    ),
+    "is_entrepreneur": (
+        "क्या आपका कोई छोटा व्यवसाय है या शुरू करने की योजना है?",
+        "लागू होने पर हाँ चुनें।",
+    ),
+    "business_age_years": (
+        "आपका व्यवसाय कितने वर्ष पुराना है?",
+        "नए व्यवसाय के लिए 0 दर्ज करें।",
+    ),
+    "has_bank_account": (
+        "क्या आपके पास सक्रिय बैंक खाता है?",
+        "खाता होने पर हाँ चुनें।",
+    ),
+    "family_size": (
+        "आपके परिवार में कितने सदस्य हैं?",
+        "साथ रहने वाले सभी सदस्यों को शामिल करें।",
+    ),
+    "above_80_percentile_class12": (
+        "क्या आप कक्षा 12 बोर्ड परीक्षा में 80वें पर्सेंटाइल से ऊपर हैं?",
+        "हाँ या नहीं चुनें।",
+    ),
+    "regular_course": (
+        "क्या आप नियमित (पूर्णकालिक) कॉलेज या विश्वविद्यालय पाठ्यक्रम में नामांकित हैं?",
+        "हाँ या नहीं चुनें।",
+    ),
+    "is_construction_worker": (
+        "क्या आप पंजीकृत भवन या निर्माण श्रमिक हैं?",
+        "कल्याण बोर्ड में पंजीकृत होने पर हाँ चुनें।",
+    ),
+}
+
+_HI_DOC_TRANSLATIONS: dict[str, str] = {
+    "Identity Proof (e.g. Govt ID)": "पहचान प्रमाण (जैसे सरकारी आईडी)",
+    "Income Certificate": "आय प्रमाणपत्र",
+    "Caste / Category Certificate": "जाति / श्रेणी प्रमाणपत्र",
+    "Bank Passbook": "बैंक पासबुक",
+    "Latest Marks Card": "नवीनतम अंकतालिका",
+    "Land Ownership / Tenancy Record": "भूमि स्वामित्व / काश्तकारी रिकॉर्ड",
+    "Disability Certificate": "दिव्यांग प्रमाणपत्र",
+    "BPL Ration Card": "बीपीएल राशन कार्ड",
+    "Age Proof": "आयु प्रमाण",
+    "Business Registration / Plan": "व्यवसाय पंजीकरण / योजना",
+}
 
 REAL_SCHEMES: list[dict] = [
     {
@@ -39,11 +151,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": "KA",
         "provider": "Government of Karnataka (SSP)",
         "benefit_type": "scholarship",
-        "annual_benefit_value": 15000.0,
+        "benefit_kind": "cash",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 2,
         "apply_url": "https://ssp.postmatric.karnataka.gov.in/",
         "source_url": "https://ssp.postmatric.karnataka.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["student"],
         "documents": [
             "Identity Proof (e.g. Govt ID)",
@@ -89,11 +204,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": None,
         "provider": "Ministry of Education, Govt. of India",
         "benefit_type": "scholarship",
-        "annual_benefit_value": 12000.0,
+        "benefit_kind": "cash",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 2,
         "apply_url": "https://scholarships.gov.in/",
         "source_url": "https://scholarships.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["student"],
         "documents": [
             "Identity Proof (e.g. Govt ID)",
@@ -112,11 +230,19 @@ REAL_SCHEMES: list[dict] = [
             ),
             (
                 1,
-                "marks_percent",
-                "gte",
-                80,
-                "Scored at least 80% in qualifying exam",
-                "ಅರ್ಹತಾ ಪರೀಕ್ಷೆಯಲ್ಲಿ ಕನಿಷ್ಠ 80% ಅಂಕಗಳನ್ನು ಪಡೆದಿದ್ದೀರಿ",
+                "above_80_percentile_class12",
+                "eq",
+                True,
+                "Above 80th percentile in Class 12 board exam",
+                "12ನೇ ತರಗತಿಯಲ್ಲಿ 80ನೇ ಶೇಕಡಾವಾರುಗಿಂತ ಹೆಚ್ಚು ಅಂಕ [verify]",
+            ),
+            (
+                1,
+                "regular_course",
+                "eq",
+                True,
+                "Enrolled in a regular full-time course",
+                "ನಿಯಮಿತ ಪೂರ್ಣಾವಧಿ ಕೋರ್ಸ್‌ನಲ್ಲಿ ಓದುತ್ತಿದ್ದೀರಿ [verify]",
             ),
             (
                 1,
@@ -138,11 +264,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": "KA",
         "provider": "Backward Classes Welfare Dept, Karnataka",
         "benefit_type": "scholarship",
-        "annual_benefit_value": 15000.0,
+        "benefit_kind": "cash",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 2,
         "apply_url": "https://bcwd.karnataka.gov.in/",
         "source_url": "https://bcwd.karnataka.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["student"],
         "documents": [
             "Identity Proof (e.g. Govt ID)",
@@ -187,11 +316,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": None,
         "provider": "AICTE, Govt. of India",
         "benefit_type": "scholarship",
-        "annual_benefit_value": 50000.0,
+        "benefit_kind": "cash",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 3,
         "apply_url": "https://www.aicte-india.org/schemes/students-development-schemes/Pragati",
         "source_url": "https://www.aicte-india.org/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["student"],
         "documents": [
             "Identity Proof (e.g. Govt ID)",
@@ -236,11 +368,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": None,
         "provider": "Ministry of Agriculture & Farmers Welfare",
         "benefit_type": "cash",
+        "benefit_kind": "cash",
         "annual_benefit_value": 6000.0,
         "is_rolling": True,
         "difficulty": 1,
         "apply_url": "https://pmkisan.gov.in/",
         "source_url": "https://pmkisan.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["farmer_entrepreneur"],
         "documents": [
             "Identity Proof (e.g. Govt ID)",
@@ -276,11 +411,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": None,
         "provider": "Ministry of Agriculture & Farmers Welfare",
         "benefit_type": "insurance",
-        "annual_benefit_value": 20000.0,
+        "benefit_kind": "cover",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 2,
         "apply_url": "https://pmfby.gov.in/",
         "source_url": "https://pmfby.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["farmer_entrepreneur"],
         "documents": [
             "Identity Proof (e.g. Govt ID)",
@@ -316,11 +454,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": None,
         "provider": "Ministry of MSME / KVIC",
         "benefit_type": "subsidy",
-        "annual_benefit_value": 50000.0,
+        "benefit_kind": "cash",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 4,
         "apply_url": "https://www.kviconline.gov.in/pmegp/",
         "source_url": "https://www.kviconline.gov.in/pmegp/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["farmer_entrepreneur"],
         "documents": [
             "Identity Proof (e.g. Govt ID)",
@@ -358,17 +499,20 @@ REAL_SCHEMES: list[dict] = [
         "code": "KA_GANGA_KALYANA",
         "name_en": "Karnataka Ganga Kalyana Irrigation Scheme",
         "name_kn": "ಕರ್ನಾಟಕ ಗಂಗಾ ಕಲ್ಯಾಣ ನೀರಾವರಿ ಯೋಜನೆ",
-        "description_en": "Borewell and irrigation pump-set subsidy for small and marginal farmers from eligible communities in Karnataka.",
-        "description_kn": "ಕರ್ನಾಟಕದ ಸಣ್ಣ ಮತ್ತು ಅತಿ ಸಣ್ಣ ರೈತರಿಗೆ ಬೋರ್‌ವೆಲ್ ಮತ್ತು ಪಂಪ್‌ಸೆಟ್ ಸಬ್ಸಿಡಿ ಯೋಜನೆ.",
+        "description_en": "Borewell and irrigation pump-set support for eligible farmers in Karnataka (corporation-specific guidelines pending).",
+        "description_kn": "ಕರ್ನಾಟಕದ ಅರ್ಹ ರೈತರಿಗೆ ಬೋರ್‌ವೆಲ್ ಮತ್ತು ಪಂಪ್‌ಸೆಟ್ ಯೋಜನೆ (ಅಧಿಕೃತ ಮಾರ್ಗಸೂಚಿ ಬಾಕಿ ಇದೆ).",
         "level": "state",
         "state_code": "KA",
         "provider": "Government of Karnataka",
         "benefit_type": "subsidy",
-        "annual_benefit_value": 75000.0,
+        "benefit_kind": "in_kind",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 3,
         "apply_url": "https://kmdc.karnataka.gov.in/",
         "source_url": "https://kmdc.karnataka.gov.in/",
+        "is_active": False,
+        "verification_note": "Awaiting official guidelines",
         "personas": ["farmer_entrepreneur"],
         "documents": [
             "Identity Proof (e.g. Govt ID)",
@@ -376,32 +520,7 @@ REAL_SCHEMES: list[dict] = [
             "Caste / Category Certificate",
             "Income Certificate",
         ],
-        "rules": [
-            (
-                1,
-                "farmer_type",
-                "eq",
-                "owner",
-                "Small/marginal landowner farmer",
-                "ಸಣ್ಣ/ಅತಿ ಸಣ್ಣ ಭೂಮಾಲೀಕ ರೈತರು",
-            ),
-            (
-                1,
-                "land_acres",
-                "between",
-                [1, 5],
-                "Landholding between 1 and 5 acres",
-                "1 ರಿಂದ 5 ಎಕರೆ ನಡುವಿನ ಭೂಹಿಡುವಳಿ",
-            ),
-            (
-                1,
-                "annual_income",
-                "lte",
-                150000,
-                "Annual family income is up to ₹1,50,000",
-                "ಕುಟುಂಬದ ವಾರ್ಷಿಕ ಆದಾಯ ₹1,50,000 ಒಳಗಿದೆ",
-            ),
-        ],
+        "rules": [],
     },
     {
         "code": "IN_IGNOAPS",
@@ -413,11 +532,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": None,
         "provider": "Ministry of Rural Development (NSAP)",
         "benefit_type": "pension",
-        "annual_benefit_value": 6000.0,
+        "benefit_kind": "cash",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 2,
         "apply_url": "https://nsap.nic.in/",
         "source_url": "https://nsap.nic.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["senior_citizen"],
         "documents": [
             "Identity Proof (e.g. Govt ID)",
@@ -454,11 +576,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": "KA",
         "provider": "Department of Social Security & Pensions, Karnataka",
         "benefit_type": "pension",
-        "annual_benefit_value": 14400.0,
+        "benefit_kind": "cash",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 2,
         "apply_url": "https://sevasindhu.karnataka.gov.in/",
         "source_url": "https://sevasindhu.karnataka.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["senior_citizen"],
         "documents": [
             "Identity Proof (e.g. Govt ID)",
@@ -495,11 +620,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": None,
         "provider": "National Health Authority, Govt. of India",
         "benefit_type": "insurance",
+        "benefit_kind": "cover",
         "annual_benefit_value": 500000.0,
         "is_rolling": True,
         "difficulty": 1,
         "apply_url": "https://pmjay.gov.in/",
         "source_url": "https://pmjay.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["senior_citizen"],
         "documents": ["Identity Proof (e.g. Govt ID)", "Age Proof"],
         "rules": [
@@ -517,17 +645,20 @@ REAL_SCHEMES: list[dict] = [
         "code": "IN_PM_SYM",
         "name_en": "e-Shram / Pradhan Mantri Shram Yogi Maandhan (PM-SYM)",
         "name_kn": "ಇ-ಶ್ರಮ್ / ಪ್ರಧಾನ ಮಂತ್ರಿ ಶ್ರಮ ಯೋಗಿ ಮಾನ್‌ಧನ್ (PM-SYM)",
-        "description_en": "Voluntary and contributory pension scheme ensuring ₹3,000/month after age 60 for unorganised sector workers.",
-        "description_kn": "ಅಸಂಘಟಿತ ವಲಯದ ಕಾರ್ಮಿಕರಿಗೆ 60 ವರ್ಷದ ನಂತರ ಮಾಸಿಕ ₹3,000 ಪಿಂಚಣಿ ಯೋಜನೆ.",
+        "description_en": "Voluntary and contributory pension scheme ensuring monthly pension after age 60 for unorganised sector workers.",
+        "description_kn": "ಅಸಂಘಟಿತ ವಲಯದ ಕಾರ್ಮಿಕರಿಗೆ 60 ವರ್ಷದ ನಂತರ ಮಾಸಿಕ ಪಿಂಚಣಿ ಯೋಜನೆ.",
         "level": "central",
         "state_code": None,
         "provider": "Ministry of Labour & Employment",
         "benefit_type": "pension",
-        "annual_benefit_value": 36000.0,
+        "benefit_kind": "cash",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 2,
         "apply_url": "https://maandhan.in/",
         "source_url": "https://eshram.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["employee"],
         "documents": ["Identity Proof (e.g. Govt ID)", "Bank Passbook"],
         "rules": [
@@ -567,21 +698,24 @@ REAL_SCHEMES: list[dict] = [
         "state_code": "KA",
         "provider": "KBOCWWB, Dept. of Labour, Karnataka",
         "benefit_type": "cash",
-        "annual_benefit_value": 20000.0,
+        "benefit_kind": "cash",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 2,
         "apply_url": "https://karbwwb.karnataka.gov.in/",
         "source_url": "https://karbwwb.karnataka.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["employee"],
         "documents": ["Identity Proof (e.g. Govt ID)", "Bank Passbook"],
         "rules": [
             (
                 1,
-                "occupation_sector",
+                "is_construction_worker",
                 "eq",
-                "unorganised",
-                "Unorganised / construction worker",
-                "ಅಸಂಘಟಿತ / ನಿರ್ಮಾಣ ಕಾರ್ಮಿಕರು",
+                True,
+                "Registered building or construction worker",
+                "ನೋಂದಾಯಿತ ಕಟ್ಟಡ ಅಥವಾ ನಿರ್ಮಾಣ ಕಾರ್ಮಿಕರು [verify]",
             ),
             (
                 1,
@@ -603,11 +737,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": None,
         "provider": "Employees' Provident Fund Organisation (EPFO)",
         "benefit_type": "pension",
-        "annual_benefit_value": 24000.0,
+        "benefit_kind": "cash",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 1,
         "apply_url": "https://www.epfindia.gov.in/",
         "source_url": "https://www.epfindia.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["employee"],
         "documents": ["Identity Proof (e.g. Govt ID)", "Bank Passbook"],
         "rules": [
@@ -633,17 +770,20 @@ REAL_SCHEMES: list[dict] = [
         "code": "KA_GRUHA_LAKSHMI",
         "name_en": "Karnataka Gruha Lakshmi Scheme",
         "name_kn": "ಕರ್ನಾಟಕ ಗೃಹ ಲಕ್ಷ್ಮಿ ಯೋಜನೆ",
-        "description_en": "Monthly financial assistance of ₹2,000 to women heads of households in Karnataka.",
-        "description_kn": "ಕರ್ನಾಟಕದ ಕುಟುಂಬದ ಯಜಮಾನಿಯರಿಗೆ ಮಾಸಿಕ ₹2,000 ಆರ್ಥಿಕ ನೆರವು.",
+        "description_en": "Monthly financial assistance to women heads of households in Karnataka.",
+        "description_kn": "ಕರ್ನಾಟಕದ ಕುಟುಂಬದ ಯಜಮಾನಿಯರಿಗೆ ಮಾಸಿಕ ಆರ್ಥಿಕ ನೆರವು.",
         "level": "state",
         "state_code": "KA",
         "provider": "Dept. of Women & Child Development, Karnataka",
         "benefit_type": "cash",
-        "annual_benefit_value": 24000.0,
+        "benefit_kind": "cash",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 1,
         "apply_url": "https://sevasindhugs.karnataka.gov.in/",
         "source_url": "https://sevasindhugs.karnataka.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["general"],
         "documents": [
             "Identity Proof (e.g. Govt ID)",
@@ -681,17 +821,20 @@ REAL_SCHEMES: list[dict] = [
         "code": "KA_GRUHA_JYOTHI",
         "name_en": "Karnataka Gruha Jyothi Scheme",
         "name_kn": "ಕರ್ನಾಟಕ ಗೃಹ ಜ್ಯೋತಿ ಯೋಜನೆ",
-        "description_en": "Free domestic electricity up to 200 units per month for residential households in Karnataka.",
-        "description_kn": "ಕರ್ನಾಟಕದ ಗೃಹ ಬಳಕೆದಾರರಿಗೆ ತಿಂಗಳಿಗೆ 200 ಯೂನಿಟ್‌ಗಳವರೆಗೆ ಉಚಿತ ವಿದ್ಯುತ್.",
+        "description_en": "Free domestic electricity subsidy for residential households in Karnataka.",
+        "description_kn": "ಕರ್ನಾಟಕದ ಗೃಹ ಬಳಕೆದಾರರಿಗೆ ಉಚಿತ ವಿದ್ಯುತ್ ಸಬ್ಸಿಡಿ.",
         "level": "state",
         "state_code": "KA",
         "provider": "Energy Department, Govt. of Karnataka",
         "benefit_type": "subsidy",
-        "annual_benefit_value": 12000.0,
+        "benefit_kind": "in_kind",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 1,
         "apply_url": "https://sevasindhugs.karnataka.gov.in/",
         "source_url": "https://sevasindhugs.karnataka.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["general"],
         "documents": ["Identity Proof (e.g. Govt ID)"],
         "rules": [
@@ -709,17 +852,20 @@ REAL_SCHEMES: list[dict] = [
         "code": "KA_ANNA_BHAGYA",
         "name_en": "Karnataka Anna Bhagya Scheme",
         "name_kn": "ಕರ್ನಾಟಕ ಅನ್ನ ಭಾಗ್ಯ ಯೋಜನೆ",
-        "description_en": "Free foodgrain / DBT food security assistance for Antyodaya and BPL ration card households in Karnataka.",
+        "description_en": "Food security assistance for Antyodaya and BPL ration card households in Karnataka.",
         "description_kn": "ಕರ್ನಾಟಕದ ಬಿಪಿಎಲ್ ಮತ್ತು ಅಂತ್ಯೋದಯ ಪಡಿತರ ಚೀಟಿ ಕುಟುಂಬಗಳಿಗೆ ಆಹಾರ ಭದ್ರತಾ ನೆರವು.",
         "level": "state",
         "state_code": "KA",
         "provider": "Dept. of Food, Civil Supplies & Consumer Affairs, Karnataka",
         "benefit_type": "subsidy",
-        "annual_benefit_value": 10200.0,
+        "benefit_kind": "in_kind",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 1,
         "apply_url": "https://ahara.karnataka.gov.in/",
         "source_url": "https://ahara.karnataka.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["general"],
         "documents": [
             "BPL Ration Card",
@@ -735,51 +881,29 @@ REAL_SCHEMES: list[dict] = [
                 "Holds BPL / Antyodaya ration card",
                 "ಬಿಪಿಎಲ್ / ಅಂತ್ಯೋದಯ ಪಡಿತರ ಚೀಟಿ ಹೊಂದಿದ್ದೀರಿ",
             ),
-            (
-                1,
-                "family_size",
-                "gte",
-                1,
-                "Registered household member",
-                "ನೋಂದಾಯಿತ ಕುಟುಂಬ ಸದಸ್ಯರು",
-            ),
         ],
     },
     {
         "code": "KA_AB_ARK",
         "name_en": "Ayushman Bharat – Arogya Karnataka (AB-ArK)",
         "name_kn": "ಆಯುಷ್ಮಾನ್ ಭಾರತ್ – ಆರೋಗ್ಯ ಕರ್ನಾಟಕ (AB-ArK)",
-        "description_en": "Universal health assurance providing cashless secondary and tertiary treatment for Karnataka residents.",
-        "description_kn": "ಕರ್ನಾಟಕದ ನಿವಾಸಿಗಳಿಗೆ ನಗದು ರಹಿತ ದ್ವಿತೀಯ ಮತ್ತು ತೃತೀಯ ಹಂತದ ಆರೋಗ್ಯ ಚಿಕಿತ್ಸೆ.",
+        "description_en": "Universal health assurance providing secondary and tertiary treatment for Karnataka residents.",
+        "description_kn": "ಕರ್ನಾಟಕದ ನಿವಾಸಿಗಳಿಗೆ ದ್ವಿತೀಯ ಮತ್ತು ತೃತೀಯ ಹಂತದ ಆರೋಗ್ಯ ಚಿಕಿತ್ಸೆ.",
         "level": "state",
         "state_code": "KA",
         "provider": "Suvarna Arogya Suraksha Trust (SAST), Karnataka",
         "benefit_type": "insurance",
-        "annual_benefit_value": 500000.0,
+        "benefit_kind": "cover",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 1,
         "apply_url": "https://sast.karnataka.gov.in/",
         "source_url": "https://sast.karnataka.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["general"],
         "documents": ["Identity Proof (e.g. Govt ID)", "BPL Ration Card"],
-        "rules": [
-            (
-                1,
-                "is_bpl",
-                "eq",
-                True,
-                "Eligible for full BPL cashless cover",
-                "ಬಿಪಿಎಲ್ ನಗದು ರಹಿತ ಚಿಕಿತ್ಸೆಗೆ ಅರ್ಹರು",
-            ),
-            (
-                2,
-                "is_bpl",
-                "eq",
-                False,
-                "Eligible under APL co-payment category",
-                "ಎಪಿಎಲ್ ಸಹ-ಪಾವತಿ ವರ್ಗದ ಅಡಿಯಲ್ಲಿ ಅರ್ಹರು",
-            ),
-        ],
+        "rules": [],
     },
     {
         "code": "IN_PMJDY",
@@ -791,11 +915,14 @@ REAL_SCHEMES: list[dict] = [
         "state_code": None,
         "provider": "Department of Financial Services, Ministry of Finance",
         "benefit_type": "insurance",
-        "annual_benefit_value": 10000.0,
+        "benefit_kind": "cover",
+        "annual_benefit_value": None,
         "is_rolling": True,
         "difficulty": 1,
         "apply_url": "https://pmjdy.gov.in/",
         "source_url": "https://pmjdy.gov.in/",
+        "is_active": True,
+        "verification_note": None,
         "personas": ["general"],
         "documents": ["Identity Proof (e.g. Govt ID)"],
         "rules": [
@@ -820,6 +947,49 @@ REAL_SCHEMES: list[dict] = [
 ]
 
 
+def _upsert_attr_translation(
+    db: Session,
+    attr_id: int,
+    lang: str,
+    question: str,
+    help_text: str | None,
+    needs_review: bool,
+) -> None:
+    t = db.get(AttributeTranslation, (attr_id, lang))
+    if t is None:
+        db.add(
+            AttributeTranslation(
+                attribute_id=attr_id,
+                lang=lang,
+                question=question,
+                help=help_text,
+                needs_review=needs_review,
+            )
+        )
+    else:
+        t.question = question
+        t.help = help_text
+        t.needs_review = needs_review
+
+
+def _upsert_doc_translation(
+    db: Session, doc_id: int, lang: str, name: str, needs_review: bool
+) -> None:
+    t = db.get(DocumentTranslation, (doc_id, lang))
+    if t is None:
+        db.add(
+            DocumentTranslation(
+                document_id=doc_id,
+                lang=lang,
+                name=name,
+                needs_review=needs_review,
+            )
+        )
+    else:
+        t.name = name
+        t.needs_review = needs_review
+
+
 def _ensure_base_catalog(
     db: Session, seed_dir: Path
 ) -> tuple[dict[str, Persona], dict[str, Attribute], dict[str, Document]]:
@@ -839,15 +1009,14 @@ def _ensure_base_catalog(
         for row in csv.DictReader(f):
             code = row["code"].strip()
             a = db.scalar(select(Attribute).where(Attribute.code == code))
+            enum_opts = (
+                json.loads(row["enum_options"]) if row["enum_options"].strip() else None
+            )
             if a is None:
                 a = Attribute(
                     code=code,
                     data_type=row["data_type"].strip(),
-                    enum_options=(
-                        json.loads(row["enum_options"])
-                        if row["enum_options"].strip()
-                        else None
-                    ),
+                    enum_options=enum_opts,
                     question_en=row["question_en"],
                     question_kn=row["question_kn"],
                     help_en=row["help_en"] or None,
@@ -855,6 +1024,18 @@ def _ensure_base_catalog(
                 )
                 db.add(a)
                 db.flush()
+            _upsert_attr_translation(db, a.id, "en", a.question_en, a.help_en, False)
+            _upsert_attr_translation(
+                db,
+                a.id,
+                "kn",
+                a.question_kn,
+                a.help_kn,
+                "[verify]" in a.question_kn or "[verify]" in (a.help_kn or ""),
+            )
+            if code in _HI_ATTR_TRANSLATIONS:
+                hi_q, hi_h = _HI_ATTR_TRANSLATIONS[code]
+                _upsert_attr_translation(db, a.id, "hi", hi_q, hi_h, True)
             attr_by_code[code] = a
 
     with (seed_dir / "persona_attributes.csv").open(
@@ -895,6 +1076,12 @@ def _ensure_base_catalog(
                 d = Document(name_en=name_en, name_kn=row["name_kn"].strip())
                 db.add(d)
                 db.flush()
+            _upsert_doc_translation(db, d.id, "en", d.name_en, False)
+            _upsert_doc_translation(db, d.id, "kn", d.name_kn, "[verify]" in d.name_kn)
+            if name_en in _HI_DOC_TRANSLATIONS:
+                _upsert_doc_translation(
+                    db, d.id, "hi", _HI_DOC_TRANSLATIONS[name_en], True
+                )
             doc_by_name[name_en] = d
 
     return persona_by_code, attr_by_code, doc_by_name
@@ -906,7 +1093,7 @@ def seed_real_schemes(
     remove_samples: bool = True,
     seed_dir: Path | None = None,
 ) -> int:
-    """Load verified Central & Karnataka schemes idempotently and optionally remove sample schemes."""
+    """Load Central & Karnataka schemes as unverified and optionally remove sample schemes."""
     base = seed_dir or DEFAULT_SEED_DIR
     persona_by_code, attr_by_code, doc_by_name = _ensure_base_catalog(db, base)
 
@@ -931,14 +1118,19 @@ def seed_real_schemes(
                 state_code=item["state_code"],
                 provider=item["provider"],
                 benefit_type=item["benefit_type"],
+                benefit_kind=item["benefit_kind"],
                 annual_benefit_value=item["annual_benefit_value"],
                 deadline_date=None,
                 is_rolling=item["is_rolling"],
                 difficulty=item["difficulty"],
                 apply_url=item["apply_url"],
                 source_url=item["source_url"],
-                last_verified_on=VERIFIED_DATE,
-                is_active=True,
+                last_verified_on=None,
+                verification_status="unverified",
+                verified_by=None,
+                verified_on=None,
+                verification_note=item["verification_note"],
+                is_active=item["is_active"],
                 is_sample=False,
             )
             db.add(scheme)
@@ -951,15 +1143,41 @@ def seed_real_schemes(
             scheme.state_code = item["state_code"]
             scheme.provider = item["provider"]
             scheme.benefit_type = item["benefit_type"]
+            scheme.benefit_kind = item["benefit_kind"]
             scheme.annual_benefit_value = item["annual_benefit_value"]
             scheme.is_rolling = item["is_rolling"]
             scheme.difficulty = item["difficulty"]
             scheme.apply_url = item["apply_url"]
             scheme.source_url = item["source_url"]
-            scheme.last_verified_on = VERIFIED_DATE
-            scheme.is_active = True
+            scheme.last_verified_on = None
+            scheme.verification_status = "unverified"
+            scheme.verified_by = None
+            scheme.verified_on = None
+            scheme.verification_note = item["verification_note"]
+            scheme.is_active = item["is_active"]
             scheme.is_sample = False
         db.flush()
+
+        for lang, s_name, s_desc in [
+            ("en", item["name_en"], item["description_en"]),
+            ("kn", item["name_kn"], item["description_kn"]),
+        ]:
+            st = db.get(SchemeTranslation, (scheme.id, lang))
+            needs_rev = lang == "kn" and ("[verify]" in s_name or "[verify]" in s_desc)
+            if st is None:
+                db.add(
+                    SchemeTranslation(
+                        scheme_id=scheme.id,
+                        lang=lang,
+                        name=s_name,
+                        description=s_desc,
+                        needs_review=needs_rev,
+                    )
+                )
+            else:
+                st.name = s_name
+                st.description = s_desc
+                st.needs_review = needs_rev
 
         for existing_sp in list(scheme.personas):
             db.delete(existing_sp)
@@ -977,17 +1195,26 @@ def seed_real_schemes(
             )
 
         for group_no, attr_code, operator, value, reason_en, reason_kn in item["rules"]:
-            db.add(
-                EligibilityRule(
-                    scheme_id=scheme.id,
-                    group_no=group_no,
-                    attribute_id=attr_by_code[attr_code].id,
-                    operator=operator,
-                    value_json=value,
-                    reason_en=reason_en,
-                    reason_kn=reason_kn,
-                )
+            rule = EligibilityRule(
+                scheme_id=scheme.id,
+                group_no=group_no,
+                attribute_id=attr_by_code[attr_code].id,
+                operator=operator,
+                value_json=value,
+                reason_en=reason_en,
+                reason_kn=reason_kn,
             )
+            db.add(rule)
+            db.flush()
+            for lang, reason in [("en", reason_en), ("kn", reason_kn)]:
+                db.add(
+                    RuleTranslation(
+                        rule_id=rule.id,
+                        lang=lang,
+                        reason=reason,
+                        needs_review=(lang == "kn" and "[verify]" in reason),
+                    )
+                )
 
         for doc_name in item["documents"]:
             if doc_name in doc_by_name:
@@ -1008,7 +1235,7 @@ def main() -> None:
     """CLI entrypoint for `python -m app.seed_real_schemes`."""
     with SessionLocal() as db:
         loaded = seed_real_schemes(db)
-        print(f"Loaded {loaded} verified real schemes.")
+        print(f"Loaded {loaded} schemes (unverified).")
 
 
 if __name__ == "__main__":

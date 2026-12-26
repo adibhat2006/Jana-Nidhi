@@ -17,6 +17,7 @@ from app.models import (
     PersonaAttribute,
     Scheme,
     SchemePersona,
+    pick_translation,
 )
 from app.schemas import DynamicQuestionOut, PersonaOut, QuestionOut
 
@@ -69,7 +70,11 @@ def get_persona_questions(
     mappings = (
         db.scalars(
             select(PersonaAttribute)
-            .options(joinedload(PersonaAttribute.attribute))
+            .options(
+                joinedload(PersonaAttribute.attribute).joinedload(
+                    Attribute.translations
+                )
+            )
             .where(PersonaAttribute.persona_id == persona.id)
             .order_by(PersonaAttribute.display_order)
         )
@@ -80,18 +85,20 @@ def get_persona_questions(
     questions: list[QuestionOut] = []
     for mapping in mappings:
         attr = mapping.attribute
+        tr = pick_translation(attr.translations, lang)
+        tr_en = pick_translation(attr.translations, "en")
+        tr_kn = pick_translation(attr.translations, "kn")
         questions.append(
             QuestionOut(
                 code=attr.code,
                 data_type=attr.data_type,
                 enum_options=attr.enum_options,
-                question=pick_localized(lang, attr.question_en, attr.question_kn)
-                or attr.question_en,
-                question_en=attr.question_en,
-                question_kn=attr.question_kn,
-                help=pick_localized(lang, attr.help_en, attr.help_kn),
-                help_en=attr.help_en,
-                help_kn=attr.help_kn,
+                question=tr.question if tr else attr.question_en,
+                question_en=tr_en.question if tr_en else attr.question_en,
+                question_kn=tr_kn.question if tr_kn else attr.question_kn,
+                help=tr.help if tr else attr.help_en,
+                help_en=tr_en.help if tr_en else attr.help_en,
+                help_kn=tr_kn.help if tr_kn else attr.help_kn,
                 display_order=mapping.display_order,
                 is_core=mapping.is_core,
             )
@@ -110,7 +117,9 @@ def get_dynamic_questions(
     stmt = (
         select(Scheme)
         .options(
-            joinedload(Scheme.rules).joinedload(EligibilityRule.attribute),
+            joinedload(Scheme.rules)
+            .joinedload(EligibilityRule.attribute)
+            .joinedload(Attribute.translations),
             joinedload(Scheme.personas).joinedload(SchemePersona.persona),
         )
         .where(
@@ -140,7 +149,11 @@ def get_dynamic_questions(
         pa_rows = (
             db.scalars(
                 select(PersonaAttribute)
-                .options(joinedload(PersonaAttribute.attribute))
+                .options(
+                    joinedload(PersonaAttribute.attribute).joinedload(
+                        Attribute.translations
+                    )
+                )
                 .where(PersonaAttribute.persona_id == persona_obj.id)
             )
             .unique()
@@ -161,7 +174,15 @@ def get_dynamic_questions(
             attrs_by_code[rule.attribute.code] = rule.attribute
 
     if needs_state and "state" not in attrs_by_code:
-        state_attr = db.scalar(select(Attribute).where(Attribute.code == "state"))
+        state_attr = (
+            db.scalars(
+                select(Attribute)
+                .options(joinedload(Attribute.translations))
+                .where(Attribute.code == "state")
+            )
+            .unique()
+            .one_or_none()
+        )
         if state_attr is not None:
             attrs_by_code["state"] = state_attr
 
@@ -173,6 +194,9 @@ def get_dynamic_questions(
     result: list[DynamicQuestionOut] = []
     for idx, attr in enumerate(sorted_attrs, start=1):
         display_order, is_core = order_map.get(attr.code, (idx, False))
+        tr = pick_translation(attr.translations, lang)
+        tr_en = pick_translation(attr.translations, "en")
+        tr_kn = pick_translation(attr.translations, "kn")
         result.append(
             DynamicQuestionOut(
                 field=attr.code,
@@ -182,13 +206,12 @@ def get_dynamic_questions(
                 options=attr.enum_options,
                 enum_options=attr.enum_options,
                 i18n_key=f"questions.{attr.code}",
-                question=pick_localized(lang, attr.question_en, attr.question_kn)
-                or attr.question_en,
-                question_en=attr.question_en,
-                question_kn=attr.question_kn,
-                help=pick_localized(lang, attr.help_en, attr.help_kn),
-                help_en=attr.help_en,
-                help_kn=attr.help_kn,
+                question=tr.question if tr else attr.question_en,
+                question_en=tr_en.question if tr_en else attr.question_en,
+                question_kn=tr_kn.question if tr_kn else attr.question_kn,
+                help=tr.help if tr else attr.help_en,
+                help_en=tr_en.help if tr_en else attr.help_en,
+                help_kn=tr_kn.help if tr_kn else attr.help_kn,
                 display_order=display_order,
                 is_core=is_core,
             )

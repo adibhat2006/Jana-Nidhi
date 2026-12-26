@@ -13,11 +13,14 @@ from app.models import (
     Admin,
     Attribute,
     Document,
+    DocumentTranslation,
     EligibilityRule,
     Persona,
+    RuleTranslation,
     Scheme,
     SchemeDocument,
     SchemePersona,
+    SchemeTranslation,
 )
 from app.schemas import (
     AdminDocumentCreate,
@@ -157,6 +160,7 @@ def _to_admin_scheme_out(scheme: Scheme) -> AdminSchemeOut:
         state_code=scheme.state_code,
         provider=scheme.provider,
         benefit_type=scheme.benefit_type,
+        benefit_kind=scheme.benefit_kind,
         annual_benefit_value=scheme.annual_benefit_value,
         deadline_date=scheme.deadline_date,
         is_rolling=scheme.is_rolling,
@@ -164,6 +168,10 @@ def _to_admin_scheme_out(scheme: Scheme) -> AdminSchemeOut:
         apply_url=scheme.apply_url,
         source_url=scheme.source_url,
         last_verified_on=scheme.last_verified_on,
+        verification_status=scheme.verification_status,
+        verified_by=scheme.verified_by,
+        verified_on=scheme.verified_on,
+        verification_note=scheme.verification_note,
         is_active=scheme.is_active,
         is_sample=scheme.is_sample,
         rule_count=len(scheme.rules),
@@ -288,6 +296,7 @@ def create_admin_scheme(
         state_code=payload.state_code,
         provider=payload.provider,
         benefit_type=payload.benefit_type,
+        benefit_kind=payload.benefit_kind,
         annual_benefit_value=payload.annual_benefit_value,
         deadline_date=payload.deadline_date,
         is_rolling=payload.is_rolling,
@@ -295,11 +304,28 @@ def create_admin_scheme(
         apply_url=payload.apply_url,
         source_url=payload.source_url,
         last_verified_on=payload.last_verified_on,
+        verification_status="unverified",
         is_active=payload.is_active,
         is_sample=payload.is_sample,
     )
     db.add(scheme)
     db.flush()
+
+    for lang, s_name, s_desc in [
+        ("en", payload.name_en, payload.description_en),
+        ("kn", payload.name_kn, payload.description_kn),
+    ]:
+        db.add(
+            SchemeTranslation(
+                scheme_id=scheme.id,
+                lang=lang,
+                name=s_name,
+                description=s_desc,
+                needs_review=(
+                    lang == "kn" and ("[verify]" in s_name or "[verify]" in s_desc)
+                ),
+            )
+        )
 
     for p_code in set(payload.persona_codes):
         db.add(
@@ -307,17 +333,26 @@ def create_admin_scheme(
         )
 
     for rule_in, attr in zip(payload.rules, validated_attrs, strict=True):
-        db.add(
-            EligibilityRule(
-                scheme_id=scheme.id,
-                group_no=rule_in.group_no,
-                attribute_id=attr.id,
-                operator=rule_in.operator,
-                value_json=rule_in.value,
-                reason_en=rule_in.reason_en,
-                reason_kn=rule_in.reason_kn,
-            )
+        rule = EligibilityRule(
+            scheme_id=scheme.id,
+            group_no=rule_in.group_no,
+            attribute_id=attr.id,
+            operator=rule_in.operator,
+            value_json=rule_in.value,
+            reason_en=rule_in.reason_en,
+            reason_kn=rule_in.reason_kn,
         )
+        db.add(rule)
+        db.flush()
+        for lang, reason in [("en", rule_in.reason_en), ("kn", rule_in.reason_kn)]:
+            db.add(
+                RuleTranslation(
+                    rule_id=rule.id,
+                    lang=lang,
+                    reason=reason,
+                    needs_review=(lang == "kn" and "[verify]" in reason),
+                )
+            )
 
     for doc_in in payload.documents:
         db.add(
@@ -346,6 +381,25 @@ def update_admin_scheme(
 
     for field, value in update_data.items():
         setattr(scheme, field, value)
+
+    for lang, s_name, s_desc in [
+        ("en", scheme.name_en, scheme.description_en),
+        ("kn", scheme.name_kn, scheme.description_kn),
+    ]:
+        st = db.get(SchemeTranslation, (scheme.id, lang))
+        if st is None:
+            db.add(
+                SchemeTranslation(
+                    scheme_id=scheme.id,
+                    lang=lang,
+                    name=s_name,
+                    description=s_desc,
+                    needs_review=False,
+                )
+            )
+        else:
+            st.name = s_name
+            st.description = s_desc
 
     if persona_codes is not None:
         persona_by_code = {p.code: p for p in db.scalars(select(Persona)).all()}
@@ -425,6 +479,16 @@ def add_scheme_rule(
     db.add(rule)
     db.commit()
     db.refresh(rule)
+    for lang, reason in [("en", rule.reason_en), ("kn", rule.reason_kn)]:
+        db.add(
+            RuleTranslation(
+                rule_id=rule.id,
+                lang=lang,
+                reason=reason,
+                needs_review=(lang == "kn" and "[verify]" in reason),
+            )
+        )
+    db.commit()
     return AdminRuleOut(
         id=rule.id,
         scheme_id=rule.scheme_id,
@@ -457,13 +521,17 @@ def delete_scheme_rule(
 @router.post("/schemes/{scheme_id}/verify", response_model=AdminSchemeOut)
 def verify_admin_scheme(
     scheme_id: int,
-    _admin: Annotated[Admin, Depends(get_current_admin)],
+    admin: Annotated[Admin, Depends(get_current_admin)],
     db: Annotated[Session, Depends(get_db)],
     payload: AdminVerifyRequest | None = None,
 ):
-    """Mark a scheme as verified today and optionally update is_sample."""
+    """Mark a scheme as verified today by the authenticated admin."""
     scheme = _load_scheme_or_404(db, scheme_id)
-    scheme.last_verified_on = date.today()
+    today = date.today()
+    scheme.last_verified_on = today
+    scheme.verified_on = today
+    scheme.verified_by = admin.email
+    scheme.verification_status = "verified"
     if payload is not None and payload.is_sample is not None:
         scheme.is_sample = payload.is_sample
     db.commit()
@@ -499,6 +567,13 @@ def create_admin_document(
         )
     doc = Document(name_en=payload.name_en.strip(), name_kn=payload.name_kn.strip())
     db.add(doc)
+    db.flush()
+    for lang, name in [("en", doc.name_en), ("kn", doc.name_kn)]:
+        db.add(
+            DocumentTranslation(
+                document_id=doc.id, lang=lang, name=name, needs_review=False
+            )
+        )
     db.commit()
     db.refresh(doc)
     return AdminDocumentOut(id=doc.id, name_en=doc.name_en, name_kn=doc.name_kn)

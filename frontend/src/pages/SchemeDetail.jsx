@@ -86,11 +86,14 @@ export default function SchemeDetail() {
 
   const s = state.scheme;
   const hasFixedDeadline = !s.is_rolling && Boolean(s.deadline_date);
+  const hasBenefit = s.annual_benefit_value !== null && s.annual_benefit_value !== undefined;
+  const isUnverified = !s.verification_status || s.verification_status === 'unverified';
 
   return (
     <section className="detail-page">
       <div className="results-banners">
         {s.is_sample && <Banner variant="warning">{t('banners.sampleData')}</Banner>}
+        {isUnverified && <Banner variant="warning">{t('results.unverifiedNotice')}</Banner>}
         <Banner variant="info">{t('banners.disclaimer')}</Banner>
       </div>
 
@@ -110,9 +113,9 @@ export default function SchemeDetail() {
             })}
           </span>
           <span>
-            {t('results.annualBenefit', {
-              amount: s.annual_benefit_value.toLocaleString(),
-            })}
+            {hasBenefit
+              ? t('results.annualBenefit', { amount: s.annual_benefit_value.toLocaleString() })
+              : t('results.amountVaries')}
           </span>
           <span>
             {s.is_rolling || !s.deadline_date

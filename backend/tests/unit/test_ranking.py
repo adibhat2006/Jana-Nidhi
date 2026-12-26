@@ -112,11 +112,11 @@ def test_rank_urgency_deadline_and_deterministic_tie_break():
     assert res[1].score_breakdown["urgency"] == 0.3
     assert res[2].score_breakdown["urgency"] == 0.0
 
-    # Exact score tie breaks by annual_benefit desc, then id asc
-    tie_a = _item(10, "TIE_10", benefit=10000, is_rolling=True, difficulty=3)
-    tie_b = _item(5, "TIE_5", benefit=10000, is_rolling=True, difficulty=3)
+    # Exact score tie breaks by persona match, level, then name asc
+    tie_a = _item(10, "TIE_B", benefit=10000, is_rolling=True, difficulty=3)
+    tie_b = _item(5, "TIE_A", benefit=10000, is_rolling=True, difficulty=3)
     tied = rank_schemes([tie_a, tie_b], today=today)
-    assert [s.id for s in tied] == [5, 10]
+    assert [s.code for s in tied] == ["TIE_A", "TIE_B"]
 
 
 def test_rank_zero_weights_fallback():
@@ -129,3 +129,116 @@ def test_rank_zero_weights_fallback():
         today=today,
     )
     assert abs(sum(res[0].score_breakdown["weights"].values()) - 1.0) < 1e-4
+
+
+def test_rank_cash_only_normalization_and_null_benefit_scores_half():
+    today = date(2026, 12, 17)
+    cash_low = _item(1, "CASH_LOW", benefit=1000, is_rolling=True, difficulty=3)
+    cash_high = _item(2, "CASH_HIGH", benefit=9000, is_rolling=True, difficulty=3)
+    cash_null = RankableScheme(
+        id=3,
+        code="CASH_NULL",
+        name="CASH_NULL",
+        level="central",
+        benefit_type="cash",
+        benefit_kind="cash",
+        annual_benefit=None,
+        deadline=None,
+        is_rolling=True,
+        difficulty=3,
+        reasons=[],
+        is_sample=False,
+    )
+    cover_huge = RankableScheme(
+        id=4,
+        code="COVER_HUGE",
+        name="COVER_HUGE",
+        level="central",
+        benefit_type="insurance",
+        benefit_kind="cover",
+        annual_benefit=500000,
+        deadline=None,
+        is_rolling=True,
+        difficulty=3,
+        reasons=[],
+        is_sample=False,
+    )
+
+    res = rank_schemes([cash_low, cash_high, cash_null, cover_huge], today=today)
+    by_code = {r.code: r for r in res}
+    # Cover scheme's 500,000 must NOT skew cash min-max (1000..9000)
+    assert by_code["CASH_HIGH"].score_breakdown["benefit"] == 1.0
+    assert by_code["CASH_LOW"].score_breakdown["benefit"] == 0.0
+    assert by_code["CASH_NULL"].score_breakdown["benefit"] == 0.5
+    assert by_code["COVER_HUGE"].score_breakdown["benefit"] == 0.5
+
+
+def test_rank_tie_break_persona_then_state_before_central_then_name():
+    today = date(2026, 12, 17)
+    s_central_other = RankableScheme(
+        id=1,
+        code="C_OTHER",
+        name="Alpha Central",
+        level="central",
+        benefit_type="cash",
+        benefit_kind="cash",
+        annual_benefit=10000,
+        deadline=None,
+        is_rolling=True,
+        difficulty=3,
+        reasons=[],
+        is_sample=False,
+        personas=("general",),
+    )
+    s_state_other = RankableScheme(
+        id=2,
+        code="S_OTHER",
+        name="Zeta State",
+        level="state",
+        benefit_type="cash",
+        benefit_kind="cash",
+        annual_benefit=10000,
+        deadline=None,
+        is_rolling=True,
+        difficulty=3,
+        reasons=[],
+        is_sample=False,
+        personas=("general",),
+    )
+    s_central_match = RankableScheme(
+        id=3,
+        code="C_MATCH",
+        name="Beta Central",
+        level="central",
+        benefit_type="cash",
+        benefit_kind="cash",
+        annual_benefit=10000,
+        deadline=None,
+        is_rolling=True,
+        difficulty=3,
+        reasons=[],
+        is_sample=False,
+        personas=("student",),
+    )
+    s_state_match = RankableScheme(
+        id=4,
+        code="S_MATCH",
+        name="Gamma State",
+        level="state",
+        benefit_type="cash",
+        benefit_kind="cash",
+        annual_benefit=10000,
+        deadline=None,
+        is_rolling=True,
+        difficulty=3,
+        reasons=[],
+        is_sample=False,
+        personas=("student",),
+    )
+
+    ranked = rank_schemes(
+        [s_central_other, s_state_other, s_central_match, s_state_match],
+        today=today,
+        user_persona="student",
+    )
+    assert [r.code for r in ranked] == ["S_MATCH", "C_MATCH", "S_OTHER", "C_OTHER"]

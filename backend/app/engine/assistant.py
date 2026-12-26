@@ -9,8 +9,9 @@ def select_next_question(
 ) -> str | None:
     """Return the missing attribute code that appears in the most need_info schemes.
 
-    Ties break deterministically by lowest display_order, then attribute code ascending.
-    Returns None when there are no need_info schemes or no missing attributes.
+    Prefers attributes in the user's persona question list (`display_order_map`);
+    only falls back to attributes from other personas' schemes when persona attributes
+    are exhausted. Ties break by lowest display_order, then attribute code ascending.
     """
     if not need_info_missing:
         return None
@@ -26,5 +27,10 @@ def select_next_question(
     order_map = display_order_map or {}
     return min(
         counts,
-        key=lambda code: (-counts[code], order_map.get(code, 999999), code),
+        key=lambda code: (
+            0 if code in order_map else 1,
+            -counts[code],
+            order_map.get(code, 999999),
+            code,
+        ),
     )

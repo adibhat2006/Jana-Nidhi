@@ -81,12 +81,15 @@ class EligibleSchemeOut(BaseModel):
     name: str
     level: str
     benefit_type: str
-    annual_benefit: float
+    benefit_kind: str = "cash"
+    annual_benefit: float | None = None
     deadline: date | None = None
     score: float
     score_breakdown: dict[str, Any] = Field(default_factory=dict)
     reasons: list[str]
     is_sample: bool
+    verification_status: str = "unverified"
+    personas: list[str] = Field(default_factory=list)
 
 
 class NeedInfoSchemeOut(BaseModel):
@@ -96,6 +99,7 @@ class NeedInfoSchemeOut(BaseModel):
     code: str
     name: str
     missing: list[str]
+    personas: list[str] = Field(default_factory=list)
 
 
 class MatchResponse(BaseModel):
@@ -144,13 +148,18 @@ class SchemeDetailOut(BaseModel):
     state_code: str | None = None
     provider: str
     benefit_type: str
-    annual_benefit_value: float
+    benefit_kind: str = "cash"
+    annual_benefit_value: float | None = None
     deadline_date: date | None = None
     is_rolling: bool
     difficulty: int
     apply_url: str
     source_url: str | None = None
     last_verified_on: date | None = None
+    verification_status: str = "unverified"
+    verified_by: str | None = None
+    verified_on: date | None = None
+    verification_note: str | None = None
     is_active: bool
     is_sample: bool
     personas: list[str]
@@ -220,7 +229,8 @@ class AdminSchemeCreate(BaseModel):
     state_code: str | None = Field(default=None, max_length=16)
     provider: str = Field(..., min_length=1, max_length=255)
     benefit_type: str = Field(..., min_length=1, max_length=64)
-    annual_benefit_value: float = Field(default=0.0, ge=0)
+    benefit_kind: Literal["cash", "cover", "in_kind"] = "cash"
+    annual_benefit_value: float | None = Field(default=None, ge=0)
     deadline_date: date | None = None
     is_rolling: bool = False
     difficulty: int = Field(default=3, ge=1, le=5)
@@ -245,6 +255,7 @@ class AdminSchemeUpdate(BaseModel):
     state_code: str | None = Field(default=None, max_length=16)
     provider: str | None = Field(default=None, min_length=1, max_length=255)
     benefit_type: str | None = Field(default=None, min_length=1, max_length=64)
+    benefit_kind: Literal["cash", "cover", "in_kind"] | None = None
     annual_benefit_value: float | None = Field(default=None, ge=0)
     deadline_date: date | None = None
     is_rolling: bool | None = None
@@ -252,6 +263,8 @@ class AdminSchemeUpdate(BaseModel):
     apply_url: str | None = Field(default=None, min_length=1, max_length=512)
     source_url: str | None = Field(default=None, max_length=512)
     last_verified_on: date | None = None
+    verification_status: Literal["unverified", "verified"] | None = None
+    verification_note: str | None = Field(default=None, max_length=512)
     is_active: bool | None = None
     is_sample: bool | None = None
     persona_codes: list[str] | None = None
@@ -276,13 +289,18 @@ class AdminSchemeOut(BaseModel):
     state_code: str | None = None
     provider: str
     benefit_type: str
-    annual_benefit_value: float
+    benefit_kind: str = "cash"
+    annual_benefit_value: float | None = None
     deadline_date: date | None = None
     is_rolling: bool
     difficulty: int
     apply_url: str
     source_url: str | None = None
     last_verified_on: date | None = None
+    verification_status: str = "unverified"
+    verified_by: str | None = None
+    verified_on: date | None = None
+    verification_note: str | None = None
     is_active: bool
     is_sample: bool
     rule_count: int

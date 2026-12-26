@@ -17,6 +17,7 @@ def pick_localized(
 class Settings(BaseSettings):
     """Runtime settings for the Jana-Nidhi backend."""
 
+    env: str = "development"
     database_url: str = "sqlite:///./jana_nidhi.db"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     jwt_secret: str = ""

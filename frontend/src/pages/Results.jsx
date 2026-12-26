@@ -7,6 +7,8 @@ import QuestionStep from '../components/QuestionStep';
 import SchemeCard from '../components/SchemeCard';
 import StatusBadge from '../components/StatusBadge';
 
+const MAX_ASSISTANT_PROMPTS = 3;
+
 function loadWizardState(code) {
   try {
     const raw = sessionStorage.getItem(`jn_wizard_${code}`);
@@ -21,6 +23,20 @@ function loadWizardState(code) {
   }
 }
 
+function loadAssistantState(code) {
+  try {
+    const raw = sessionStorage.getItem(`jn_assistant_${code}`);
+    if (!raw) return { count: 0, skipped: false };
+    const parsed = JSON.parse(raw);
+    return {
+      count: typeof parsed?.count === 'number' ? parsed.count : 0,
+      skipped: Boolean(parsed?.skipped),
+    };
+  } catch {
+    return { count: 0, skipped: false };
+  }
+}
+
 const LEVELS = ['all', 'central', 'state', 'private', 'csr'];
 
 export default function Results() {
@@ -30,6 +46,7 @@ export default function Results() {
   const [state, setState] = useState({ loading: true, data: null, error: false });
   const [levelFilter, setLevelFilter] = useState('all');
   const [assistantValue, setAssistantValue] = useState(undefined);
+  const [assistantState, setAssistantState] = useState(() => loadAssistantState(code));
 
   const runMatch = useCallback(
     (overrideAnswers) => {
@@ -60,11 +77,21 @@ export default function Results() {
       `jn_wizard_${code}`,
       JSON.stringify({ answers: updatedAnswers, step: saved.step })
     );
+    const nextAssistant = { ...assistantState, count: assistantState.count + 1 };
+    setAssistantState(nextAssistant);
+    sessionStorage.setItem(`jn_assistant_${code}`, JSON.stringify(nextAssistant));
     runMatch(updatedAnswers);
+  };
+
+  const handleAssistantSkip = () => {
+    const nextAssistant = { ...assistantState, skipped: true };
+    setAssistantState(nextAssistant);
+    sessionStorage.setItem(`jn_assistant_${code}`, JSON.stringify(nextAssistant));
   };
 
   const handleStartOver = () => {
     sessionStorage.removeItem(`jn_wizard_${code}`);
+    sessionStorage.removeItem(`jn_assistant_${code}`);
     navigate('/');
   };
 
@@ -94,9 +121,29 @@ export default function Results() {
     not_eligible_count: notEligibleCount = 0,
   } = state.data;
 
+  const savedAnswers = loadWizardState(code).answers;
+  const userState = savedAnswers.state;
+  const showNonKaNotice = Boolean(userState && userState !== 'KA');
+
   const hasSample = eligible.some((s) => s.is_sample);
   const filteredEligible =
     levelFilter === 'all' ? eligible : eligible.filter((s) => s.level === levelFilter);
+  const cashEligible = filteredEligible.filter((s) => !s.benefit_kind || s.benefit_kind === 'cash');
+  const coverInKindEligible = filteredEligible.filter(
+    (s) => s.benefit_kind && s.benefit_kind !== 'cash'
+  );
+
+  const showAssistant =
+    Boolean(nextQuestion) &&
+    !assistantState.skipped &&
+    assistantState.count < MAX_ASSISTANT_PROMPTS;
+
+  const primaryNeedInfo = needInfo.filter(
+    (item) => (item.personas || []).includes(code) || (item.missing || []).length === 1
+  );
+  const secondaryNeedInfo = needInfo.filter(
+    (item) => !(item.personas || []).includes(code) && (item.missing || []).length > 1
+  );
 
   const filterLabels = {
     all: t('results.filterAll'),
@@ -110,6 +157,7 @@ export default function Results() {
     <section className="results-page">
       <div className="results-banners">
         {hasSample && <Banner variant="warning">{t('banners.sampleData')}</Banner>}
+        {showNonKaNotice && <Banner variant="info">{t('banners.karnatakaOnlyState')}</Banner>}
         <Banner variant="info">{t('banners.disclaimer')}</Banner>
       </div>
 
@@ -141,14 +189,29 @@ export default function Results() {
       {filteredEligible.length === 0 ? (
         <p className="empty-box">{t('results.noEligible')}</p>
       ) : (
-        <div className="scheme-list">
-          {filteredEligible.map((scheme) => (
-            <SchemeCard key={scheme.id} scheme={scheme} />
-          ))}
-        </div>
+        <>
+          {cashEligible.length > 0 && (
+            <div className="scheme-list">
+              {cashEligible.map((scheme) => (
+                <SchemeCard key={scheme.id} scheme={scheme} />
+              ))}
+            </div>
+          )}
+
+          {coverInKindEligible.length > 0 && (
+            <section className="cover-inkind-section" data-testid="cover-inkind-section">
+              <h3>{t('results.coverInKindHeading', { count: coverInKindEligible.length })}</h3>
+              <div className="scheme-list">
+                {coverInKindEligible.map((scheme) => (
+                  <SchemeCard key={scheme.id} scheme={scheme} />
+                ))}
+              </div>
+            </section>
+          )}
+        </>
       )}
 
-      {nextQuestion && (
+      {showAssistant && (
         <section className="assistant-card" data-testid="eligibility-assistant">
           <h3>{t('results.assistantHeading')}</h3>
           <p className="muted-text">{t('results.assistantHint')}</p>
@@ -157,26 +220,36 @@ export default function Results() {
             value={assistantValue}
             onChange={setAssistantValue}
           />
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={assistantValue === undefined}
-            onClick={handleAssistantApply}
-            data-testid="assistant-apply"
-          >
-            {t('results.assistantApply')}
-          </button>
+          <div className="admin-card-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={assistantValue === undefined}
+              onClick={handleAssistantApply}
+              data-testid="assistant-apply"
+            >
+              {t('results.assistantApply')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={handleAssistantSkip}
+              data-testid="assistant-skip"
+            >
+              {t('results.assistantSkip')}
+            </button>
+          </div>
         </section>
       )}
 
-      {needInfo.length > 0 && (
-        <details className="need-info-section" open>
+      {primaryNeedInfo.length > 0 && (
+        <details className="need-info-section" data-testid="primary-need-info" open>
           <summary className="need-info-summary">
-            {t('results.needInfoHeading', { count: needInfo.length })}
+            {t('results.needOneMoreHeading', { count: primaryNeedInfo.length })}
           </summary>
           <p className="need-info-hint">{t('results.needInfoHint')}</p>
           <div className="need-info-list">
-            {needInfo.map((item) => (
+            {primaryNeedInfo.map((item) => (
               <article key={item.id} className="need-info-card">
                 <div className="scheme-card-header">
                   <h4>{item.name}</h4>
@@ -191,6 +264,27 @@ export default function Results() {
           <Link className="btn btn-secondary" to={`/wizard/${code}`}>
             {t('results.answerMore')}
           </Link>
+        </details>
+      )}
+
+      {secondaryNeedInfo.length > 0 && (
+        <details className="need-info-section" data-testid="secondary-need-info">
+          <summary className="need-info-summary">
+            {t('results.moreSchemesHeading', { count: secondaryNeedInfo.length })}
+          </summary>
+          <div className="need-info-list">
+            {secondaryNeedInfo.map((item) => (
+              <article key={item.id} className="need-info-card">
+                <div className="scheme-card-header">
+                  <h4>{item.name}</h4>
+                  <StatusBadge variant="info" label={t('results.needInfoBadge')} />
+                </div>
+                <p className="missing-fields">
+                  {t('results.missingLabel', { fields: item.missing.join(', ') })}
+                </p>
+              </article>
+            ))}
+          </div>
         </details>
       )}
 

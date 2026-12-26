@@ -23,6 +23,7 @@ def test_match_returns_saw_scores_and_next_question_resolves_scheme(seeded_clien
     next_q = body1["next_question"]
     assert next_q is not None
     assert next_q["code"] in {
+        "has_bank_account",
         "category",
         "education_level",
         "marks_percent",

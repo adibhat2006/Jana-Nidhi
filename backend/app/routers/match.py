@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.config import pick_localized
 from app.db import get_db
 from app.engine.matcher import SchemeSpec, match_schemes
 from app.engine.rules import RuleSpec
@@ -18,6 +17,7 @@ from app.models import (
     PersonaWeight,
     Scheme,
     SchemePersona,
+    pick_translation,
 )
 from app.schemas import (
     EligibleSchemeOut,
@@ -85,7 +85,7 @@ def _validate_answers(
 
 @router.post("/match", response_model=MatchResponse)
 def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
-    """Evaluate scheme eligibility deterministically, rank via SAW, and suggest next_question."""
+    """Evaluate all active schemes deterministically, rank via SAW, and suggest next_question."""
     persona = db.scalar(select(Persona).where(Persona.code == payload.persona))
     if persona is None:
         raise HTTPException(
@@ -96,7 +96,11 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
             },
         )
 
-    attributes = db.scalars(select(Attribute)).all()
+    attributes = (
+        db.scalars(select(Attribute).options(joinedload(Attribute.translations)))
+        .unique()
+        .all()
+    )
     attr_by_code = {a.code: a for a in attributes}
     validated_answers = _validate_answers(payload.answers, attr_by_code)
 
@@ -121,31 +125,24 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
     schemes = (
         db.scalars(
             select(Scheme).options(
+                joinedload(Scheme.translations),
                 joinedload(Scheme.personas).joinedload(SchemePersona.persona),
                 joinedload(Scheme.rules).joinedload(EligibilityRule.attribute),
+                joinedload(Scheme.rules).joinedload(EligibilityRule.translations),
             )
         )
         .unique()
         .all()
     )
 
-    scheme_specs = [
-        SchemeSpec(
-            id=s.id,
-            code=s.code,
-            name_en=s.name_en,
-            name_kn=s.name_kn,
-            level=s.level,
-            state_code=s.state_code,
-            benefit_type=s.benefit_type,
-            annual_benefit_value=s.annual_benefit_value,
-            deadline_date=s.deadline_date,
-            is_rolling=s.is_rolling,
-            is_active=s.is_active,
-            is_sample=s.is_sample,
-            persona_codes=frozenset(sp.persona.code for sp in s.personas),
-            difficulty=s.difficulty,
-            rules=[
+    scheme_specs = []
+    for s in schemes:
+        s_tr = pick_translation(s.translations, payload.lang)
+        resolved_name = s_tr.name if s_tr else s.name_en
+        rule_specs = []
+        for r in s.rules:
+            r_tr = pick_translation(r.translations, payload.lang)
+            rule_specs.append(
                 RuleSpec(
                     group_no=r.group_no,
                     attribute_code=r.attribute.code,
@@ -153,12 +150,31 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
                     value=r.value_json,
                     reason_en=r.reason_en,
                     reason_kn=r.reason_kn,
+                    reason=r_tr.reason if r_tr else r.reason_en,
                 )
-                for r in s.rules
-            ],
+            )
+        scheme_specs.append(
+            SchemeSpec(
+                id=s.id,
+                code=s.code,
+                name_en=s.name_en,
+                name_kn=s.name_kn,
+                name=resolved_name,
+                level=s.level,
+                state_code=s.state_code,
+                benefit_type=s.benefit_type,
+                benefit_kind=s.benefit_kind,
+                annual_benefit_value=s.annual_benefit_value,
+                deadline_date=s.deadline_date,
+                is_rolling=s.is_rolling,
+                is_active=s.is_active,
+                is_sample=s.is_sample,
+                verification_status=s.verification_status,
+                persona_codes=frozenset(sp.persona.code for sp in s.personas),
+                difficulty=s.difficulty,
+                rules=rule_specs,
+            )
         )
-        for s in schemes
-    ]
 
     result = match_schemes(
         schemes=scheme_specs,
@@ -175,17 +191,19 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
         pa_match = next(
             (pa for pa in persona_attrs if pa.attribute_id == attr.id), None
         )
+        tr = pick_translation(attr.translations, payload.lang)
+        tr_en = pick_translation(attr.translations, "en")
+        tr_kn = pick_translation(attr.translations, "kn")
         next_question_out = QuestionOut(
             code=attr.code,
             data_type=attr.data_type,
             enum_options=attr.enum_options,
-            question=pick_localized(payload.lang, attr.question_en, attr.question_kn)
-            or attr.question_en,
-            question_en=attr.question_en,
-            question_kn=attr.question_kn,
-            help=pick_localized(payload.lang, attr.help_en, attr.help_kn),
-            help_en=attr.help_en,
-            help_kn=attr.help_kn,
+            question=tr.question if tr else attr.question_en,
+            question_en=tr_en.question if tr_en else attr.question_en,
+            question_kn=tr_kn.question if tr_kn else attr.question_kn,
+            help=tr.help if tr else attr.help_en,
+            help_en=tr_en.help if tr_en else attr.help_en,
+            help_kn=tr_kn.help if tr_kn else attr.help_kn,
             display_order=pa_match.display_order if pa_match else 999,
             is_core=pa_match.is_core if pa_match else False,
         )
@@ -198,12 +216,15 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
                 name=s.name,
                 level=s.level,
                 benefit_type=s.benefit_type,
+                benefit_kind=s.benefit_kind,
                 annual_benefit=s.annual_benefit,
                 deadline=s.deadline,
                 score=s.score,
                 score_breakdown=s.score_breakdown,
                 reasons=s.reasons,
                 is_sample=s.is_sample,
+                verification_status=s.verification_status,
+                personas=s.personas,
             )
             for s in result.eligible
         ],
@@ -213,6 +234,7 @@ def match(payload: MatchRequest, db: Annotated[Session, Depends(get_db)]):
                 code=s.code,
                 name=s.name,
                 missing=s.missing,
+                personas=s.personas,
             )
             for s in result.need_info
         ],

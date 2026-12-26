@@ -14,12 +14,15 @@ class RankableScheme:
     name: str
     level: str
     benefit_type: str
-    annual_benefit: float
+    annual_benefit: float | None
     deadline: date | None
     is_rolling: bool
     difficulty: int
     reasons: list[str]
     is_sample: bool
+    benefit_kind: str = "cash"
+    verification_status: str = "unverified"
+    personas: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -31,12 +34,15 @@ class RankedScheme:
     name: str
     level: str
     benefit_type: str
-    annual_benefit: float
+    annual_benefit: float | None
     deadline: date | None
     score: float
     score_breakdown: dict[str, Any]
     reasons: list[str]
     is_sample: bool
+    benefit_kind: str = "cash"
+    verification_status: str = "unverified"
+    personas: tuple[str, ...] = ()
 
 
 def _normalize_weights(
@@ -67,22 +73,39 @@ def rank_schemes(
     w_urgency: float = 0.25,
     w_ease: float = 0.35,
     today: date | None = None,
+    user_persona: str | None = None,
 ) -> list[RankedScheme]:
-    """Rank eligible schemes using Simple Additive Weighting (SAW)."""
+    """Rank eligible schemes using SAW.
+
+    Benefit is normalized only across `cash` schemes with a non-null `annual_benefit`.
+    Schemes with `annual_benefit is None` or `benefit_kind != "cash"` receive 0.5 benefit score.
+    """
     if not schemes:
         return []
 
     ref_date = today or date.today()
     wb, wu, we = _normalize_weights(w_benefit, w_urgency, w_ease)
 
-    benefits = [s.annual_benefit for s in schemes]
-    min_b = min(benefits)
-    max_b = max(benefits)
-    span = max_b - min_b
+    cash_benefits = [
+        s.annual_benefit
+        for s in schemes
+        if s.benefit_kind == "cash" and s.annual_benefit is not None
+    ]
+    if cash_benefits:
+        min_b = min(cash_benefits)
+        max_b = max(cash_benefits)
+        span = max_b - min_b
+    else:
+        min_b = 0.0
+        span = 0.0
 
     ranked: list[RankedScheme] = []
     for s in schemes:
-        benefit_norm = 0.5 if span == 0 else (s.annual_benefit - min_b) / span
+        if s.benefit_kind != "cash" or s.annual_benefit is None or span == 0:
+            benefit_norm = 0.5
+        else:
+            benefit_norm = (s.annual_benefit - min_b) / span
+
         urgency_norm = _urgency_score(s.deadline, s.is_rolling, ref_date)
         ease_norm = _ease_score(s.difficulty)
 
@@ -110,8 +133,19 @@ def rank_schemes(
                 score_breakdown=breakdown,
                 reasons=s.reasons,
                 is_sample=s.is_sample,
+                benefit_kind=s.benefit_kind,
+                verification_status=s.verification_status,
+                personas=s.personas,
             )
         )
 
-    ranked.sort(key=lambda r: (-r.score, -r.annual_benefit, r.id))
+    _level_order = {"state": 0, "central": 1, "private": 2, "csr": 3}
+    ranked.sort(
+        key=lambda r: (
+            -r.score,
+            0 if (user_persona and user_persona in r.personas) else 1,
+            _level_order.get(r.level, 4),
+            r.name,
+        )
+    )
     return ranked

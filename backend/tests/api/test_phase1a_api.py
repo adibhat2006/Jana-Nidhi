@@ -20,7 +20,7 @@ def test_seed_is_idempotent(seeded_client):
             db.query(Scheme).count(),
             db.query(EligibilityRule).count(),
         )
-    assert before == after == (5, 24, 14, 34)
+    assert before == after == (5, 27, 14, 34)
 
 
 def test_get_personas_en_and_kn(seeded_client):

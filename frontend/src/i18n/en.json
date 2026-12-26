@@ -70,7 +70,10 @@
     "is_entrepreneur": "Do you own or plan to start a small business?",
     "business_age_years": "How many years old is your business?",
     "has_bank_account": "Do you have an active bank account?",
-    "family_size": "How many members are in your household?"
+    "family_size": "How many members are in your household?",
+    "above_80_percentile_class12": "Are you above the 80th percentile in Class 12 board exams?",
+    "regular_course": "Are you enrolled in a regular (full-time) college or university course?",
+    "is_construction_worker": "Are you a registered building or construction worker?"
   },
   "results": {
     "heading": "Your Scheme Matches",
@@ -79,6 +82,9 @@
     "noEligible": "No fully matched schemes yet. Try answering more questions below.",
     "whyMatched": "Why you matched",
     "annualBenefit": "Annual benefit: ₹{{amount}}",
+    "amountVaries": "Amount varies, see official site",
+    "unverifiedNotice": "Unverified, check the official site",
+    "coverInKindHeading": "Insurance Cover & In-Kind Benefits ({{count}})",
     "rollingDeadline": "Rolling / Open",
     "deadline": "Deadline: {{date}}",
     "scoreLabel": "Match score: {{score}}%",
@@ -89,6 +95,9 @@
     "assistantHeading": "Unlock more schemes",
     "assistantHint": "Answer this one question to resolve schemes that need more information:",
     "assistantApply": "Update matches",
+    "assistantSkip": "Skip",
+    "needOneMoreHeading": "Need one more detail ({{count}})",
+    "moreSchemesHeading": "More schemes you could check ({{count}})",
     "filterAll": "All",
     "filterCentral": "Central",
     "filterState": "State",
@@ -105,7 +114,8 @@
   },
   "banners": {
     "sampleData": "Sample data for demonstration - verify on official portals before applying",
-    "disclaimer": "This is a preliminary eligibility guide, not an official government determination."
+    "disclaimer": "This is a preliminary eligibility guide, not an official government determination.",
+    "karnatakaOnlyState": "State schemes are available only for Karnataka for now"
   },
   "schemeDetail": {
     "level": "Level: {{level}}",

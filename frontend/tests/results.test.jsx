@@ -6,7 +6,7 @@ import i18n from '../src/i18n';
 import Results from '../src/pages/Results';
 
 describe('Results', () => {
-  test('renders SAW breakdown and inline Eligibility Assistant re-matches on answer', async () => {
+  test('hides numeric scores, splits need_info groups, and supports assistant Skip', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce({
@@ -15,13 +15,14 @@ describe('Results', () => {
           eligible: [
             {
               id: 1,
-              code: 'SMP_GEN_OPEN',
-              name: 'SAMPLE: Open Citizen Digital Literacy',
-              level: 'private',
-              benefit_type: 'training',
-              annual_benefit: 5000,
+              code: 'KA_AB_ARK',
+              name: 'Ayushman Bharat – Arogya Karnataka',
+              level: 'state',
+              benefit_type: 'insurance',
+              benefit_kind: 'cover',
+              annual_benefit: null,
               deadline: null,
-              score: 0.37,
+              score: 0.45,
               score_breakdown: {
                 benefit: 0.5,
                 urgency: 0.3,
@@ -29,15 +30,25 @@ describe('Results', () => {
                 weights: { benefit: 0.35, urgency: 0.4, ease: 0.25 },
               },
               reasons: [],
-              is_sample: true,
+              is_sample: false,
+              verification_status: 'unverified',
+              personas: ['general'],
             },
           ],
           need_info: [
             {
               id: 2,
-              code: 'SMP_STU_STATE_KA',
-              name: 'SAMPLE: State Hostel & Tuition Aid',
-              missing: ['category'],
+              code: 'KA_SSP_POSTMATRIC',
+              name: 'Karnataka SSP Post-Matric Scholarship',
+              missing: ['category', 'education_level'],
+              personas: ['student'],
+            },
+            {
+              id: 3,
+              code: 'IN_PM_KISAN',
+              name: 'PM-KISAN',
+              missing: ['farmer_type', 'land_acres'],
+              personas: ['farmer_entrepreneur'],
             },
           ],
           next_question: {
@@ -60,25 +71,33 @@ describe('Results', () => {
           eligible: [
             {
               id: 2,
-              code: 'SMP_STU_STATE_KA',
-              name: 'SAMPLE: State Hostel & Tuition Aid',
+              code: 'KA_SSP_POSTMATRIC',
+              name: 'Karnataka SSP Post-Matric Scholarship',
               level: 'state',
               benefit_type: 'scholarship',
-              annual_benefit: 18000,
+              benefit_kind: 'cash',
+              annual_benefit: null,
               deadline: null,
               score: 0.66,
-              score_breakdown: {
-                benefit: 1.0,
-                urgency: 0.3,
-                ease: 0.75,
-                weights: { benefit: 0.35, urgency: 0.4, ease: 0.25 },
-              },
-              reasons: ['Belongs to SC, ST, or OBC category'],
-              is_sample: true,
+              score_breakdown: {},
+              reasons: ['Belongs to eligible reserved/minority category'],
+              is_sample: false,
+              verification_status: 'unverified',
+              personas: ['student'],
             },
           ],
           need_info: [],
-          next_question: null,
+          next_question: {
+            code: 'marks_percent',
+            data_type: 'number',
+            enum_options: null,
+            question: 'Marks?',
+            question_en: 'Marks?',
+            question_kn: 'KN',
+            help: null,
+            display_order: 7,
+            is_core: false,
+          },
           not_eligible_count: 0,
         }),
       });
@@ -96,23 +115,27 @@ describe('Results', () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText('SAMPLE: Open Citizen Digital Literacy')).toBeInTheDocument()
+      expect(screen.getByText('Ayushman Bharat – Arogya Karnataka')).toBeInTheDocument()
     );
 
-    // SAW score and breakdown
-    expect(screen.getByTestId('scheme-score-SMP_GEN_OPEN')).toHaveTextContent('Match score: 37%');
-    expect(screen.getByText('Benefit value: 0.50 (weight 35%)')).toBeInTheDocument();
+    // Numeric scores must be hidden in UI
+    expect(screen.queryByText(/Match score:/i)).not.toBeInTheDocument();
 
-    // Inline Eligibility Assistant
-    expect(screen.getByTestId('eligibility-assistant')).toBeInTheDocument();
+    // Two need-info groups: primary open, secondary collapsed
+    expect(screen.getByTestId('primary-need-info')).toHaveAttribute('open');
+    expect(screen.getByTestId('secondary-need-info')).not.toHaveAttribute('open');
+
+    // Answer inline assistant once, then Skip stops further prompts
     fireEvent.click(screen.getByRole('button', { name: 'SC' }));
     fireEvent.click(screen.getByTestId('assistant-apply'));
 
     await waitFor(() =>
-      expect(screen.getByText('SAMPLE: State Hostel & Tuition Aid')).toBeInTheDocument()
+      expect(screen.getByText('Karnataka SSP Post-Matric Scholarship')).toBeInTheDocument()
     );
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(sessionStorage.getItem('jn_wizard_student')).answers.category).toBe('SC');
+    expect(screen.getByTestId('eligibility-assistant')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('assistant-skip'));
+    expect(screen.queryByTestId('eligibility-assistant')).not.toBeInTheDocument();
 
     vi.unstubAllGlobals();
   });

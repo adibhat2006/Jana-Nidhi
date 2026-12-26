@@ -1,5 +1,6 @@
 """FastAPI application entrypoint."""
 
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
@@ -13,7 +14,28 @@ from app.config import settings
 from app.db import get_db
 from app.routers import admin, match, personas, reminders, schemes
 
-app = FastAPI(title="Jana-Nidhi API", version="0.1.0")
+_INSECURE_JWT_DEFAULTS = {"", "change-me-in-production"}
+_INSECURE_PASSWORD_DEFAULTS = {"", "change-me-admin-password"}
+
+
+def validate_production_settings() -> None:
+    """Refuse to start in production with missing or default secrets."""
+    if settings.env.strip().lower() != "production":
+        return
+    if settings.jwt_secret.strip() in _INSECURE_JWT_DEFAULTS:
+        raise RuntimeError("ENV=production requires a non-default JWT_SECRET")
+    if settings.admin_password.strip() in _INSECURE_PASSWORD_DEFAULTS:
+        raise RuntimeError("ENV=production requires a non-default ADMIN_PASSWORD")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Run startup validation checks."""
+    validate_production_settings()
+    yield
+
+
+app = FastAPI(title="Jana-Nidhi API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

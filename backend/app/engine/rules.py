@@ -36,6 +36,7 @@ class RuleSpec:
     value: Any
     reason_en: str
     reason_kn: str
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -152,7 +153,11 @@ def eval_scheme(
                 if rule.attribute_code not in group_missing:
                     group_missing.append(rule.attribute_code)
             else:
-                reason = rule.reason_kn if lang == "kn" else rule.reason_en
+                reason = (
+                    rule.reason
+                    if rule.reason is not None
+                    else (rule.reason_kn if lang == "kn" else rule.reason_en)
+                )
                 if reason not in group_reasons:
                     group_reasons.append(reason)
 

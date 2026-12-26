@@ -65,9 +65,8 @@ test('citizen flow: Landing -> Dynamic Wizard -> Results -> inline assistant -> 
   await assistant.getByRole('button', { name: 'SC', exact: true }).click();
   await page.getByTestId('assistant-apply').click();
 
-  // Real Karnataka scheme appears with SAW score
+  // Real Karnataka scheme appears
   await expect(page.getByTestId('scheme-card-KA_SSP_POSTMATRIC')).toBeVisible();
-  await expect(page.getByTestId('scheme-score-KA_SSP_POSTMATRIC')).toBeVisible();
 
   // Navigate to SchemeDetail
   await page.getByRole('link', { name: 'View details' }).first().click();

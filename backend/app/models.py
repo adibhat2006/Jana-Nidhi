@@ -17,6 +17,12 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db import Base
 
 
+def pick_translation(translations: list, lang: str, fallback: str = "en"):
+    """Pick translation row for `lang`, falling back to `fallback` (English)."""
+    by_lang = {t.lang: t for t in translations}
+    return by_lang.get(lang) or by_lang.get(fallback)
+
+
 class Persona(Base):
     """Citizen persona category (e.g. student, employee)."""
 
@@ -48,10 +54,31 @@ class Attribute(Base):
     )
     data_type: Mapped[str] = mapped_column(String(16), nullable=False)
     enum_options: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    # DEPRECATED: read from attribute_translations; dropped in a later migration.
     question_en: Mapped[str] = mapped_column(String(512), nullable=False)
     question_kn: Mapped[str] = mapped_column(String(512), nullable=False)
     help_en: Mapped[str | None] = mapped_column(String(512), nullable=True)
     help_kn: Mapped[str | None] = mapped_column(String(512), nullable=True)
+
+    translations: Mapped[list["AttributeTranslation"]] = relationship(
+        back_populates="attribute", cascade="all, delete-orphan"
+    )
+
+
+class AttributeTranslation(Base):
+    """Localized question and help text for an attribute."""
+
+    __tablename__ = "attribute_translations"
+
+    attribute_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("attributes.id", ondelete="CASCADE"), primary_key=True
+    )
+    lang: Mapped[str] = mapped_column(String(8), primary_key=True)
+    question: Mapped[str] = mapped_column(String(512), nullable=False)
+    help: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    needs_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    attribute: Mapped["Attribute"] = relationship(back_populates="translations")
 
 
 class PersonaAttribute(Base):
@@ -81,6 +108,7 @@ class Scheme(Base):
     code: Mapped[str] = mapped_column(
         String(64), unique=True, nullable=False, index=True
     )
+    # DEPRECATED: read from scheme_translations; dropped in a later migration.
     name_en: Mapped[str] = mapped_column(String(255), nullable=False)
     name_kn: Mapped[str] = mapped_column(String(255), nullable=False)
     description_en: Mapped[str] = mapped_column(Text, nullable=False)
@@ -89,15 +117,22 @@ class Scheme(Base):
     state_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
     provider: Mapped[str] = mapped_column(String(255), nullable=False)
     benefit_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    annual_benefit_value: Mapped[float] = mapped_column(
-        Float, nullable=False, default=0.0
+    benefit_kind: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="cash"
     )
+    annual_benefit_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     deadline_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     is_rolling: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     difficulty: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     apply_url: Mapped[str] = mapped_column(String(512), nullable=False)
     source_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     last_verified_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="unverified"
+    )
+    verified_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    verified_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    verification_note: Mapped[str | None] = mapped_column(String(512), nullable=True)
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, index=True
     )
@@ -112,10 +147,29 @@ class Scheme(Base):
     documents: Mapped[list["SchemeDocument"]] = relationship(
         back_populates="scheme", cascade="all, delete-orphan"
     )
+    translations: Mapped[list["SchemeTranslation"]] = relationship(
+        back_populates="scheme", cascade="all, delete-orphan"
+    )
+
+
+class SchemeTranslation(Base):
+    """Localized name and description for a scheme."""
+
+    __tablename__ = "scheme_translations"
+
+    scheme_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("schemes.id", ondelete="CASCADE"), primary_key=True
+    )
+    lang: Mapped[str] = mapped_column(String(8), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    needs_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    scheme: Mapped["Scheme"] = relationship(back_populates="translations")
 
 
 class SchemePersona(Base):
-    """Many-to-many link between schemes and eligible personas."""
+    """Many-to-many link between schemes and display personas."""
 
     __tablename__ = "scheme_personas"
 
@@ -148,11 +202,32 @@ class EligibilityRule(Base):
     )
     operator: Mapped[str] = mapped_column(String(16), nullable=False)
     value_json: Mapped[object] = mapped_column(JSON, nullable=False)
+    # DEPRECATED: read from rule_translations; dropped in a later migration.
     reason_en: Mapped[str] = mapped_column(String(512), nullable=False)
     reason_kn: Mapped[str] = mapped_column(String(512), nullable=False)
 
     scheme: Mapped["Scheme"] = relationship(back_populates="rules")
     attribute: Mapped["Attribute"] = relationship()
+    translations: Mapped[list["RuleTranslation"]] = relationship(
+        back_populates="rule", cascade="all, delete-orphan"
+    )
+
+
+class RuleTranslation(Base):
+    """Localized reason text for an eligibility rule."""
+
+    __tablename__ = "rule_translations"
+
+    rule_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("eligibility_rules.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    lang: Mapped[str] = mapped_column(String(8), primary_key=True)
+    reason: Mapped[str] = mapped_column(String(512), nullable=False)
+    needs_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    rule: Mapped["EligibilityRule"] = relationship(back_populates="translations")
 
 
 class Document(Base):
@@ -161,8 +236,28 @@ class Document(Base):
     __tablename__ = "documents"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # DEPRECATED: read from document_translations; dropped in a later migration.
     name_en: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     name_kn: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    translations: Mapped[list["DocumentTranslation"]] = relationship(
+        back_populates="document", cascade="all, delete-orphan"
+    )
+
+
+class DocumentTranslation(Base):
+    """Localized name for a document."""
+
+    __tablename__ = "document_translations"
+
+    document_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True
+    )
+    lang: Mapped[str] = mapped_column(String(8), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    needs_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    document: Mapped["Document"] = relationship(back_populates="translations")
 
 
 class SchemeDocument(Base):

@@ -13,4 +13,7 @@
 | 5 | Deployment, MySQL Verification & Demo Prep | Pending | - | - |
 
 ## Open Issues & Notes
-- None yet.
+- **TODO (Ganga Kalyana)**: `KA_GANGA_KALYANA` is currently `is_active = false` and `verification_status = "unverified"` (`"Awaiting official guidelines"`). Once official guidelines are provided for each Karnataka development corporation (SC, ST, OBC, Minority, Vishwakarma), split into separate scheme rows with their exact rules.
+- **Note (Translations Migration)**: Legacy `*_en` / `*_kn` columns on `schemes`, `attributes`, `documents`, and `eligibility_rules` are kept as deprecated during the two-step migration; drop them in a future Alembic batch migration.
+- **Phase 6 Report**: [phase-6.md](phase-reports/phase-6.md)
+- **Phase 7A Report**: [phase-7a.md](phase-reports/phase-7a.md)
