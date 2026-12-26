@@ -3,6 +3,21 @@
  */
 
 export const ADMIN_TOKEN_KEY = 'jn_admin_token';
+export const USER_TOKEN_KEY = 'jn_user_token';
+export const USER_PROFILE_KEY = 'jn_user_profile';
+
+export function getUserToken() {
+  return localStorage.getItem(USER_TOKEN_KEY);
+}
+
+export function setUserToken(token) {
+  localStorage.setItem(USER_TOKEN_KEY, token);
+}
+
+export function clearUserAuth() {
+  localStorage.removeItem(USER_TOKEN_KEY);
+  localStorage.removeItem(USER_PROFILE_KEY);
+}
 
 export function getAdminToken() {
   return sessionStorage.getItem(ADMIN_TOKEN_KEY);
@@ -16,10 +31,15 @@ export function clearAdminToken() {
   sessionStorage.removeItem(ADMIN_TOKEN_KEY);
 }
 
-async function requestJson(url, options = {}, { isAdmin = false } = {}) {
+async function requestJson(url, options = {}, { isAdmin = false, isUser = false } = {}) {
   const headers = { ...(options.headers || {}) };
   if (isAdmin) {
     const token = getAdminToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  } else if (isUser) {
+    const token = getUserToken();
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }
@@ -28,6 +48,8 @@ async function requestJson(url, options = {}, { isAdmin = false } = {}) {
   const response = await fetch(url, { ...options, headers });
   if (response.status === 401 && isAdmin) {
     clearAdminToken();
+  } else if (response.status === 401 && isUser) {
+    clearUserAuth();
   }
 
   if (!response.ok) {
@@ -88,11 +110,52 @@ export function getSchemeDetail(id, lang = 'en') {
 }
 
 export function postReminder(schemeId, email) {
-  return requestJson('/reminders', {
+  const payload = { scheme_id: Number(schemeId) };
+  if (email) {
+    payload.email = email;
+  }
+  const hasToken = Boolean(getUserToken());
+  return requestJson(
+    '/reminders',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    { isUser: hasToken }
+  );
+}
+
+export function authSignup({ email, full_name, password, preferred_lang = 'en' }) {
+  return requestJson('/auth/signup', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ scheme_id: Number(schemeId), email }),
+    body: JSON.stringify({ email, full_name, password, preferred_lang }),
   });
+}
+
+export function authLogin({ email, password }) {
+  return requestJson('/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function authMe() {
+  return requestJson('/auth/me', {}, { isUser: true });
+}
+
+export function getMyReminders(lang = 'en') {
+  return requestJson(`/reminders/me?lang=${encodeURIComponent(lang)}`, {}, { isUser: true });
+}
+
+export function deleteReminder(reminderId) {
+  return requestJson(
+    `/reminders/${encodeURIComponent(reminderId)}`,
+    { method: 'DELETE' },
+    { isUser: true }
+  );
 }
 
 export async function adminLogin(email, password) {

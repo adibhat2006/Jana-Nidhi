@@ -1,5 +1,6 @@
 """Deadline reminder selection and idempotent dispatch."""
 
+import asyncio
 import logging
 from collections.abc import Callable
 from datetime import date, timedelta
@@ -7,6 +8,7 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.db import SessionLocal
 from app.models import Reminder, Scheme
 from app.services.email import send_email
 
@@ -67,3 +69,58 @@ def dispatch_due_reminders(
 
     db.commit()
     return sent_count
+
+
+def run_due_reminders_once(days_ahead: int = 7) -> int:
+    """Open a fresh DB session, dispatch due reminders, and close safely."""
+    db = SessionLocal()
+    try:
+        return dispatch_due_reminders(db, days_ahead=days_ahead)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Scheduled reminder check failed: %s", exc)
+        return 0
+    finally:
+        db.close()
+
+
+async def reminder_scheduler_loop(
+    stop_event: asyncio.Event,
+    interval_seconds: int = 3600,
+    days_ahead: int = 7,
+) -> None:
+    """Periodically check and dispatch due reminders until stop_event is set."""
+    while not stop_event.is_set():
+        await asyncio.to_thread(run_due_reminders_once, days_ahead)
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=interval_seconds)
+        except TimeoutError:
+            continue
+
+
+def start_reminder_scheduler(
+    interval_seconds: int = 3600,
+    days_ahead: int = 7,
+) -> tuple[asyncio.Event, asyncio.Task[None]]:
+    """Start the background reminder scheduler task on the active event loop."""
+    stop_event = asyncio.Event()
+    task = asyncio.create_task(
+        reminder_scheduler_loop(
+            stop_event,
+            interval_seconds=interval_seconds,
+            days_ahead=days_ahead,
+        )
+    )
+    return stop_event, task
+
+
+async def stop_reminder_scheduler(
+    stop_event: asyncio.Event,
+    task: asyncio.Task[None],
+) -> None:
+    """Signal the scheduler loop to stop and await clean task shutdown."""
+    stop_event.set()
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass

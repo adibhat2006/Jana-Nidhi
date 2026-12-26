@@ -144,7 +144,8 @@
     "duplicate": "You already have an active reminder for this scheme.",
     "invalidEmail": "Please enter a valid email address.",
     "error": "Could not save reminder. Please try again.",
-    "rollingNote": "This scheme has a rolling/open deadline, so no deadline reminder is needed."
+    "rollingNote": "This scheme has a rolling/open deadline, so no deadline reminder is needed.",
+    "loginPrompt": "Sign in to manage all your saved reminders."
   },
   "admin": {
     "loginHeading": "Admin Sign In",
@@ -271,5 +272,36 @@
     "above_80_percentile_class12": "Above 80th percentile in Class 12",
     "regular_course": "Regular full-time course",
     "is_construction_worker": "Registered construction worker"
+  },
+  "auth": {
+    "navLabel": "Account navigation",
+    "loginHeading": "Sign in to Jana-Nidhi",
+    "signupHeading": "Create your Jana-Nidhi account",
+    "fullNameLabel": "Full name",
+    "emailLabel": "Email address",
+    "passwordLabel": "Password",
+    "loginButton": "Sign in",
+    "loggingIn": "Signing in...",
+    "signupButton": "Create account",
+    "signingUp": "Creating account...",
+    "loginLink": "Login",
+    "signupLink": "Sign up",
+    "myReminders": "My Reminders",
+    "logout": "Logout",
+    "noAccount": "Don't have an account?",
+    "haveAccount": "Already have an account?",
+    "invalidCredentials": "Invalid email or password.",
+    "emailExists": "An account with this email already exists.",
+    "passwordTooShort": "Password must be at least 6 characters.",
+    "loginError": "Could not sign in. Please try again.",
+    "signupError": "Could not create account. Please try again."
+  },
+  "myReminders": {
+    "heading": "My Saved Reminders",
+    "empty": "You have no saved scheme reminders yet.",
+    "browseSchemes": "Find schemes",
+    "remindOn": "Reminder scheduled: {{date}}",
+    "unsubscribe": "Unsubscribe",
+    "loadError": "Could not load your reminders. Please try again."
   }
 }

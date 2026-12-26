@@ -1,6 +1,6 @@
 """Pydantic request and response schemas for Jana-Nidhi."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -325,15 +325,17 @@ class AdminDocumentOut(BaseModel):
 class ReminderCreate(BaseModel):
     """Citizen deadline reminder subscription request."""
 
-    email: str = Field(..., min_length=5, max_length=255)
+    email: str | None = Field(default=None, min_length=5, max_length=255)
     scheme_id: int
     remind_on: date | None = None
     channel: Literal["email"] = "email"
 
     @field_validator("email")
     @classmethod
-    def validate_email(cls, value: str) -> str:
+    def validate_email(cls, value: str | None) -> str | None:
         """Validate email format without external dependencies."""
+        if value is None:
+            return None
         cleaned = value.strip().lower()
         if not _EMAIL_RE.match(cleaned):
             raise ValueError("Invalid email address")
@@ -344,8 +346,77 @@ class ReminderOut(BaseModel):
     """Deadline reminder response."""
 
     id: int
+    user_id: int | None = None
     email: str
     scheme_id: int
     remind_on: date
     channel: str
     sent: bool
+
+
+class MyReminderOut(BaseModel):
+    """Authenticated user's saved reminder with scheme metadata."""
+
+    id: int
+    scheme_id: int
+    scheme_code: str
+    scheme_name: str
+    deadline_date: date | None = None
+    is_rolling: bool
+    source_url: str | None = None
+    apply_url: str
+    email: str
+    remind_on: date
+    sent: bool
+
+
+class UserSignupRequest(BaseModel):
+    """Citizen email signup payload."""
+
+    email: str = Field(..., min_length=5, max_length=255)
+    full_name: str = Field(..., min_length=1, max_length=255)
+    password: str = Field(..., min_length=6, max_length=128)
+    preferred_lang: str = Field(default="en", min_length=2, max_length=8)
+
+    @field_validator("email")
+    @classmethod
+    def validate_user_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Invalid email address")
+        return cleaned
+
+    @field_validator("preferred_lang")
+    @classmethod
+    def validate_preferred_lang(cls, value: str) -> str:
+        return value if value in SUPPORTED_LANGUAGES else "en"
+
+
+class UserLoginRequest(BaseModel):
+    """Citizen email login payload."""
+
+    email: str = Field(..., min_length=5, max_length=255)
+    password: str = Field(..., min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_login_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class UserOut(BaseModel):
+    """Public citizen user profile."""
+
+    id: int
+    email: str
+    full_name: str
+    preferred_lang: str
+    created_at: datetime
+
+
+class UserAuthResponse(BaseModel):
+    """JWT + user profile returned on signup/login."""
+
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut

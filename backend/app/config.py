@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from: str = "noreply@jana-nidhi.local"
+    smtp_from_email: str = ""
+    email_enabled: bool = False
 
     model_config = SettingsConfigDict(
         env_file=".env",

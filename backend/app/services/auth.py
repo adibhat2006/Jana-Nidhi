@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
-from app.models import Admin
+from app.models import Admin, User
 
 _EPHEMERAL_DEV_SECRET = secrets.token_urlsafe(32)
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -61,6 +61,7 @@ def create_access_token(
     subject: str,
     expires_delta_seconds: int | None = None,
     now_ts: int | None = None,
+    extra_claims: dict[str, Any] | None = None,
 ) -> str:
     """Create a signed HS256 JWT access token."""
     issued_at = int(time.time()) if now_ts is None else now_ts
@@ -70,7 +71,13 @@ def create_access_token(
         else settings.jwt_expire_minutes * 60
     )
     header = {"alg": "HS256", "typ": "JWT"}
-    payload = {"sub": subject, "iat": issued_at, "exp": issued_at + ttl}
+    payload: dict[str, Any] = {
+        "sub": subject,
+        "iat": issued_at,
+        "exp": issued_at + ttl,
+    }
+    if extra_claims:
+        payload.update(extra_claims)
 
     header_b64 = _b64url_encode(
         json.dumps(header, separators=(",", ":")).encode("utf-8")
@@ -142,3 +149,48 @@ def get_current_admin(
             detail={"detail": "Admin account not found", "code": "INVALID_TOKEN"},
         )
     return admin
+
+
+def get_current_user(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> User:
+    """FastAPI dependency returning the authenticated citizen User or raising 401."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=401,
+            detail={"detail": "Not authenticated", "code": "NOT_AUTHENTICATED"},
+        )
+    try:
+        payload = decode_access_token(credentials.credentials)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=401,
+            detail={"detail": str(exc), "code": "INVALID_TOKEN"},
+        ) from exc
+
+    user = db.scalar(select(User).where(User.email == payload["sub"]))
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail={"detail": "User account not found", "code": "INVALID_TOKEN"},
+        )
+    return user
+
+
+def get_optional_current_user(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> User | None:
+    """Return authenticated citizen User when a valid bearer token is provided, else None."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        return None
+    try:
+        payload = decode_access_token(credentials.credentials)
+    except ValueError:
+        return None
+    return db.scalar(select(User).where(User.email == payload["sub"]))

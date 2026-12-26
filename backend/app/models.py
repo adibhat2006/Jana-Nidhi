@@ -1,11 +1,12 @@
 """SQLAlchemy ORM models for Jana-Nidhi."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 from sqlalchemy import (
     JSON,
     Boolean,
     Date,
+    DateTime,
     Float,
     ForeignKey,
     Integer,
@@ -304,12 +305,34 @@ class Admin(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
 
 
+class User(Base):
+    """Registered citizen user account."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    email: Mapped[str] = mapped_column(
+        String(255), unique=True, nullable=False, index=True
+    )
+    full_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    preferred_lang: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
 class Reminder(Base):
     """Deadline reminder subscription."""
 
     __tablename__ = "reminders"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     scheme_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("schemes.id", ondelete="CASCADE"), nullable=False

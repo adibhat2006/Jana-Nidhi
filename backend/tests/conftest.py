@@ -19,6 +19,7 @@ def _isolate_settings_from_env(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", "pytest-isolated-jwt-secret")
     monkeypatch.setattr(settings, "admin_email", "pytest-admin@example.org")
     monkeypatch.setattr(settings, "admin_password", "pytest-isolated-pass")
+    monkeypatch.setattr(settings, "email_enabled", False)
 
 
 @pytest.fixture()

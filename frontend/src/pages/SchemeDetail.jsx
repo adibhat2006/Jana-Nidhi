@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getSchemeDetail, postReminder } from '../api/client';
 import Banner from '../components/Banner';
+import { useAuth } from '../context/AuthContext';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -10,9 +11,16 @@ export default function SchemeDetail() {
   const { id } = useParams();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [state, setState] = useState({ loading: true, scheme: null, error: null });
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => user?.email || '');
   const [reminderState, setReminderState] = useState({ status: 'idle', message: '' });
+
+  useEffect(() => {
+    if (user?.email) {
+      setEmail((prev) => prev || user.email);
+    }
+  }, [user]);
 
   const loadDetail = useCallback(() => {
     setState({ loading: true, scheme: null, error: null });
@@ -185,6 +193,12 @@ export default function SchemeDetail() {
                   role="status"
                 >
                   {reminderState.message}
+                </p>
+              )}
+              {!user && (
+                <p className="muted-text" style={{ marginTop: '0.5rem' }}>
+                  <Link to="/login">{t('auth.loginLink')}</Link> /{' '}
+                  <Link to="/signup">{t('auth.signupLink')}</Link> — {t('reminder.loginPrompt')}
                 </p>
               )}
             </form>

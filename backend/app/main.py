@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
-from app.routers import admin, match, personas, reminders, schemes
+from app.routers import admin, auth, match, personas, reminders, schemes
+from app.services.scheduler import start_reminder_scheduler, stop_reminder_scheduler
 
 _INSECURE_JWT_DEFAULTS = {"", "change-me-in-production"}
 _INSECURE_PASSWORD_DEFAULTS = {"", "change-me-admin-password"}
@@ -30,9 +31,17 @@ def validate_production_settings() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Run startup validation checks."""
+    """Run startup validation checks and manage the background reminder scheduler."""
     validate_production_settings()
-    yield
+    scheduler_handle = None
+    if settings.env.strip().lower() != "test":
+        scheduler_handle = start_reminder_scheduler()
+    try:
+        yield
+    finally:
+        if scheduler_handle is not None:
+            stop_event, task = scheduler_handle
+            await stop_reminder_scheduler(stop_event, task)
 
 
 app = FastAPI(title="Jana-Nidhi API", version="0.1.0", lifespan=lifespan)
@@ -45,6 +54,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router)
 app.include_router(personas.router)
 app.include_router(personas.questions_router)
 app.include_router(match.router)

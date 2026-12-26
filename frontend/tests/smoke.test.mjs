@@ -54,6 +54,9 @@ test('all t() keys used in src/ exist in en.json', () => {
     path.join(srcDir, 'pages', 'SchemeDetail.jsx'),
     path.join(srcDir, 'pages', 'AdminLogin.jsx'),
     path.join(srcDir, 'pages', 'AdminDashboard.jsx'),
+    path.join(srcDir, 'pages', 'Login.jsx'),
+    path.join(srcDir, 'pages', 'Signup.jsx'),
+    path.join(srcDir, 'pages', 'MyReminders.jsx'),
   ];
 
   const tCallRegex = /\bt\(\s*['"]([^'"]+)['"]/g;

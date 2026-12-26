@@ -169,3 +169,65 @@ def test_scheduler_due_reminders_and_idempotent_dispatch(tmp_path):
         assert dispatch_due_reminders(db, days_ahead=7, today=today) == 0
 
     engine.dispose()
+
+
+def test_run_due_reminders_once_dry_run_and_lifespan_skips_in_test(
+    tmp_path, monkeypatch, caplog
+):
+    from fastapi.testclient import TestClient
+
+    from app import main as app_main
+    from app.services import scheduler as sched_mod
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'once.db'}")
+    TestSession = sessionmaker(bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    with TestSession() as db:
+        scheme = Scheme(
+            code="ONCE",
+            name_en="Once Scheme",
+            name_kn="KN",
+            description_en="D",
+            description_kn="D",
+            level="central",
+            provider="P",
+            benefit_type="cash",
+            annual_benefit_value=1000,
+            deadline_date=date.today() + timedelta(days=2),
+            is_rolling=False,
+            difficulty=1,
+            apply_url="https://example.org",
+            is_active=True,
+            is_sample=False,
+        )
+        db.add(scheme)
+        db.flush()
+        db.add(
+            Reminder(
+                email="citizen@example.org",
+                scheme_id=scheme.id,
+                remind_on=date.today(),
+                channel="email",
+                sent=False,
+            )
+        )
+        db.commit()
+
+    monkeypatch.setattr(sched_mod, "SessionLocal", TestSession)
+    with caplog.at_level("INFO", logger="jana_nidhi.email"):
+        assert sched_mod.run_due_reminders_once(days_ahead=7) == 1
+    assert "DRY-RUN EMAIL" in caplog.text
+    # Second run is idempotent -> 0
+    assert sched_mod.run_due_reminders_once(days_ahead=7) == 0
+
+    # Lifespan must not start scheduler when settings.env == "test"
+    called = []
+    monkeypatch.setattr(
+        app_main, "start_reminder_scheduler", lambda *a, **kw: called.append(True)
+    )
+    with TestClient(app_main.app):
+        pass
+    assert called == []
+
+    engine.dispose()
