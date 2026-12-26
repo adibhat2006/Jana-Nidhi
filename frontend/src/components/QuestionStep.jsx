@@ -73,7 +73,7 @@ export default function QuestionStep({ question, value, onChange }) {
               onClick={() => onChange(option)}
               aria-pressed={value === option}
             >
-              {option.replace(/_/g, ' ')}
+              {t(`options.${option}`, { defaultValue: option.replace(/_/g, ' ') })}
             </button>
           ))}
         </div>

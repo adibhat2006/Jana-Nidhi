@@ -1,5 +1,6 @@
 """Scheme matching endpoint."""
 
+import math
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -45,11 +46,20 @@ def _validate_answers(
                     "code": "UNKNOWN_ATTRIBUTE",
                 },
             )
-        if value is None:
+        if value is None or (isinstance(value, str) and value.strip() == ""):
             continue
 
         if attr.data_type == "number":
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
+            parsed_num: float | None = None
+            if isinstance(value, str):
+                try:
+                    parsed_num = float(value.strip())
+                except ValueError:
+                    parsed_num = None
+            elif not isinstance(value, bool) and isinstance(value, (int, float)):
+                parsed_num = float(value)
+
+            if parsed_num is None or not math.isfinite(parsed_num):
                 raise HTTPException(
                     status_code=422,
                     detail={
@@ -57,7 +67,7 @@ def _validate_answers(
                         "code": "INVALID_TYPE",
                     },
                 )
-            cleaned[code] = float(value)
+            cleaned[code] = parsed_num
         elif attr.data_type == "boolean":
             if not isinstance(value, bool):
                 raise HTTPException(

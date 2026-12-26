@@ -76,12 +76,19 @@ class MatchOutput:
 
 def is_scheme_applicable(
     scheme: SchemeSpec,
-    _persona_code: str | None,
+    persona_code: str | None,
     user_state: str | None,
     today: date,
 ) -> bool:
-    """Pre-filter a scheme by active flag, state, and deadline (matches across all personas)."""
+    """Pre-filter a scheme by active flag, persona (+ general), state, and deadline."""
     if not scheme.is_active:
+        return False
+    if (
+        persona_code is not None
+        and scheme.persona_codes
+        and persona_code not in scheme.persona_codes
+        and "general" not in scheme.persona_codes
+    ):
         return False
     if (
         user_state is not None

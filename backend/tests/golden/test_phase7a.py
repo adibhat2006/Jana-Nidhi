@@ -37,3 +37,54 @@ def test_student_tn_sees_at_most_2_cards_in_main_need_info_group(real_client):
         if "student" in item["personas"] or len(item["missing"]) == 1
     ]
     assert len(main_group) <= 2
+
+
+def test_student_never_asked_farmer_type_or_other_persona_questions(real_client):
+    res = real_client.post(
+        "/match",
+        json={
+            "persona": "student",
+            "lang": "en",
+            "answers": {
+                "gender": "female",
+                "state": "KA",
+                "annual_income": 200000,
+                "category": "SC",
+                "education_level": "undergraduate",
+                "course_type": "engineering",
+                "above_80_percentile_class12": True,
+                "regular_course": True,
+            },
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    need_codes = {item["code"] for item in body["need_info"]}
+    assert "IN_PM_KISAN" not in need_codes
+    assert "IN_PMFBY" not in need_codes
+    assert "IN_PM_SYM" not in need_codes
+    if body["next_question"] is not None:
+        assert body["next_question"]["code"] not in {
+            "farmer_type",
+            "land_acres",
+            "is_construction_worker",
+            "occupation_sector",
+        }
+
+
+def test_match_coerces_numeric_string_and_ignores_empty_string(real_client):
+    res = real_client.post(
+        "/match",
+        json={
+            "persona": "senior_citizen",
+            "lang": "en",
+            "answers": {
+                "age": "72",
+                "state": "KA",
+                "annual_income": "",
+            },
+        },
+    )
+    assert res.status_code == 200
+    eligible_codes = {s["code"] for s in res.json()["eligible"]}
+    assert "IN_AB_VAY_VANDANA" in eligible_codes

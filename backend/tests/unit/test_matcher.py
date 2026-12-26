@@ -45,16 +45,17 @@ def test_prefilter_active_persona_state_and_deadline():
         _scheme(2, "OK_LOW", benefit=10000, is_rolling=True),
         _scheme(3, "INACTIVE", is_active=False),
         _scheme(4, "OTHER_PERSONA_ELIGIBLE", benefit=25000, personas=("employee",)),
-        _scheme(5, "WRONG_STATE", state_code="MH"),
-        _scheme(6, "MATCH_STATE", benefit=20000, state_code="KA"),
-        _scheme(7, "EXPIRED", deadline=date(2026, 12, 10), is_rolling=False),
+        _scheme(5, "UNIVERSAL_GENERAL", benefit=15000, personas=("general",)),
+        _scheme(6, "WRONG_STATE", state_code="MH"),
+        _scheme(7, "MATCH_STATE", benefit=20000, state_code="KA"),
+        _scheme(8, "EXPIRED", deadline=date(2026, 12, 10), is_rolling=False),
     ]
 
     out = match_schemes(schemes, "student", {"state": "KA"}, today=today)
     assert [s.code for s in out.eligible] == [
         "OK_HIGH",
-        "OTHER_PERSONA_ELIGIBLE",
         "MATCH_STATE",
+        "UNIVERSAL_GENERAL",
         "OK_LOW",
     ]
     assert out.not_eligible_count == 0

@@ -94,10 +94,57 @@ describe('Wizard', () => {
     );
     expect(screen.getByText('Question 2 of 3')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'KA' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Karnataka (KA)' }));
     const saved = JSON.parse(sessionStorage.getItem('jn_wizard_student'));
     expect(saved.answers).toEqual({ age: 22, state: 'KA' });
 
+    vi.unstubAllGlobals();
+  });
+
+  test('switching persona route resets stale answers from previous persona', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => SAMPLE_QUESTIONS,
+      })
+    );
+
+    sessionStorage.setItem('jn_wizard_student', JSON.stringify({ answers: { age: 20 }, step: 1 }));
+    sessionStorage.setItem(
+      'jn_wizard_farmer_entrepreneur',
+      JSON.stringify({ answers: { age: 45 }, step: 0 })
+    );
+
+    const { rerender } = render(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter initialEntries={['/wizard/student']}>
+          <Routes>
+            <Route path="/wizard/:code" element={<Wizard />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nextProvider>
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Which state do you live in?')).toBeInTheDocument()
+    );
+
+    // Ensure student's sessionStorage was not overwritten with anything unexpected
+    expect(JSON.parse(sessionStorage.getItem('jn_wizard_student')).answers).toEqual({ age: 20 });
+    expect(JSON.parse(sessionStorage.getItem('jn_wizard_farmer_entrepreneur')).answers).toEqual({
+      age: 45,
+    });
+
+    rerender(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter initialEntries={['/wizard/farmer_entrepreneur']}>
+          <Routes>
+            <Route path="/wizard/:code" element={<Wizard />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nextProvider>
+    );
     vi.unstubAllGlobals();
   });
 });

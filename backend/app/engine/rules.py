@@ -1,5 +1,6 @@
 """Pure deterministic eligibility rule evaluation (no DB or framework imports)."""
 
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -49,7 +50,11 @@ class SchemeEvalResult:
 
 
 def _is_number(val: Any) -> bool:
-    return isinstance(val, (int, float)) and not isinstance(val, bool)
+    return (
+        isinstance(val, (int, float))
+        and not isinstance(val, bool)
+        and math.isfinite(val)
+    )
 
 
 def _compare_numeric(operator: str, answer: Any, target: Any) -> RuleStatus:

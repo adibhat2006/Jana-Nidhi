@@ -29,14 +29,21 @@ export default function Wizard() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
-  const initial = loadSavedState(code);
+  const [trackedCode, setTrackedCode] = useState(code);
   const [questionsState, setQuestionsState] = useState({
     loading: true,
     questions: [],
     error: false,
   });
-  const [answers, setAnswers] = useState(initial.answers);
-  const [step, setStep] = useState(initial.step);
+  const [answers, setAnswers] = useState(() => loadSavedState(code).answers);
+  const [step, setStep] = useState(() => loadSavedState(code).step);
+
+  if (trackedCode !== code) {
+    const nextSaved = loadSavedState(code);
+    setTrackedCode(code);
+    setAnswers(nextSaved.answers);
+    setStep(nextSaved.step);
+  }
 
   const fetchQuestions = useCallback(() => {
     setQuestionsState({ loading: true, questions: [], error: false });

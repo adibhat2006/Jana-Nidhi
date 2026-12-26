@@ -20,48 +20,55 @@ test('citizen flow: Landing -> Dynamic Wizard -> Results -> inline assistant -> 
   await langSelect.selectOption('en');
   await expect(page.getByText('Who are you looking for schemes for?')).toBeVisible();
 
-  // Select Student persona -> 7 dynamic questions from GET /questions?persona=student
+  // Select Student persona -> 8 dynamic questions from GET /questions?persona=student
   await page.getByTestId('persona-card-student').click();
   await expect(page).toHaveURL(/\/wizard\/student/);
 
-  // Q1: gender -> female
-  await expect(page.getByText('Question 1 of 7')).toBeVisible();
-  await page.getByRole('button', { name: 'female', exact: true }).click();
+  // Q1: gender -> Female
+  await expect(page.getByText('Question 1 of 8')).toBeVisible();
+  await page.getByRole('button', { name: 'Female', exact: true }).click();
   await page.getByTestId('wizard-next').click();
 
-  // Q2: state -> KA, reload mid-wizard and verify state persists
-  await expect(page.getByText('Question 2 of 7')).toBeVisible();
-  await page.getByRole('button', { name: 'KA', exact: true }).click();
+  // Q2: state -> Karnataka (KA), reload mid-wizard and verify state persists
+  await expect(page.getByText('Question 2 of 8')).toBeVisible();
+  await page.getByRole('button', { name: 'Karnataka (KA)', exact: true }).click();
   await page.reload();
-  await expect(page.getByText('Question 2 of 7')).toBeVisible();
+  await expect(page.getByText('Question 2 of 8')).toBeVisible();
   await page.getByTestId('wizard-next').click();
 
   // Q3: annual_income -> <= 2,00,000
-  await expect(page.getByText('Question 3 of 7')).toBeVisible();
+  await expect(page.getByText('Question 3 of 8')).toBeVisible();
   await page.getByRole('button', { name: '₹1,00,001 – ₹2,00,000' }).click();
   await page.getByTestId('wizard-next').click();
 
   // Q4: category -> Prefer not to say (so inline assistant prompts for it on Results)
-  await expect(page.getByText('Question 4 of 7')).toBeVisible();
+  await expect(page.getByText('Question 4 of 8')).toBeVisible();
   await page.getByTestId('prefer-not-to-say').click();
 
-  // Q5: education_level -> undergraduate
-  await expect(page.getByText('Question 5 of 7')).toBeVisible();
-  await page.getByRole('button', { name: 'undergraduate', exact: true }).click();
+  // Q5: education_level -> Undergraduate
+  await expect(page.getByText('Question 5 of 8')).toBeVisible();
+  await page.getByRole('button', { name: 'Undergraduate', exact: true }).click();
   await page.getByTestId('wizard-next').click();
 
-  // Q6..Q7: skip marks_percent and course_type
-  await expect(page.getByText('Question 6 of 7')).toBeVisible();
+  // Q6..Q8: skip course_type, above_80_percentile_class12, regular_course
+  await expect(page.getByText('Question 6 of 8')).toBeVisible();
   await page.getByTestId('prefer-not-to-say').click();
-  await expect(page.getByText('Question 7 of 7')).toBeVisible();
+  await expect(page.getByText('Question 7 of 8')).toBeVisible();
+  await page.getByTestId('prefer-not-to-say').click();
+  await expect(page.getByText('Question 8 of 8')).toBeVisible();
   await page.getByTestId('prefer-not-to-say').click();
 
-  // Results page shows inline Eligibility Assistant
+  // Results page shows inline Eligibility Assistant and never asks farmer_type
   await expect(page).toHaveURL(/\/results\/student/);
   await expect(page.getByTestId('eligibility-assistant')).toBeVisible();
+  await expect(page.getByText('What is your farmer category?')).toHaveCount(0);
 
-  // Answer inline assistant question (category -> SC) to unlock Karnataka scholarships
+  // Answer inline assistant questions: first universal `age` -> 20, then `category` -> SC
   const assistant = page.getByTestId('eligibility-assistant');
+  await assistant.getByRole('spinbutton').fill('20');
+  await page.getByTestId('assistant-apply').click();
+
+  await expect(assistant.getByRole('button', { name: 'SC', exact: true })).toBeVisible();
   await assistant.getByRole('button', { name: 'SC', exact: true }).click();
   await page.getByTestId('assistant-apply').click();
 

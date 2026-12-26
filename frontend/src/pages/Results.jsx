@@ -43,10 +43,18 @@ export default function Results() {
   const { code } = useParams();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const [trackedCode, setTrackedCode] = useState(code);
   const [state, setState] = useState({ loading: true, data: null, error: false });
   const [levelFilter, setLevelFilter] = useState('all');
   const [assistantValue, setAssistantValue] = useState(undefined);
   const [assistantState, setAssistantState] = useState(() => loadAssistantState(code));
+
+  if (trackedCode !== code) {
+    setTrackedCode(code);
+    setLevelFilter('all');
+    setAssistantValue(undefined);
+    setAssistantState(loadAssistantState(code));
+  }
 
   const runMatch = useCallback(
     (overrideAnswers) => {
@@ -144,6 +152,11 @@ export default function Results() {
   const secondaryNeedInfo = needInfo.filter(
     (item) => !(item.personas || []).includes(code) && (item.missing || []).length > 1
   );
+
+  const formatMissing = (missing = []) =>
+    missing
+      .map((field) => t(`fieldLabels.${field}`, { defaultValue: field.replace(/_/g, ' ') }))
+      .join(', ');
 
   const filterLabels = {
     all: t('results.filterAll'),
@@ -256,7 +269,7 @@ export default function Results() {
                   <StatusBadge variant="info" label={t('results.needInfoBadge')} />
                 </div>
                 <p className="missing-fields">
-                  {t('results.missingLabel', { fields: item.missing.join(', ') })}
+                  {t('results.missingLabel', { fields: formatMissing(item.missing) })}
                 </p>
               </article>
             ))}
@@ -280,7 +293,7 @@ export default function Results() {
                   <StatusBadge variant="info" label={t('results.needInfoBadge')} />
                 </div>
                 <p className="missing-fields">
-                  {t('results.missingLabel', { fields: item.missing.join(', ') })}
+                  {t('results.missingLabel', { fields: formatMissing(item.missing) })}
                 </p>
               </article>
             ))}
