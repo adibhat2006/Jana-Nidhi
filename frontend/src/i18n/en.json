@@ -110,7 +110,17 @@
     "notEligibleCount": "{{count}} scheme(s) did not match your profile.",
     "loadError": "Could not evaluate schemes right now. Please try again.",
     "eligibleBadge": "Eligible",
-    "needInfoBadge": "Need info"
+    "needInfoBadge": "Need info",
+    "editProfile": "Edit Profile / Change Persona",
+    "saveAsProfile": "Save as Default Profile",
+    "saving": "Saving...",
+    "savedToProfile": "Saved to Profile ✓",
+    "defaultProfileBadge": "✓ Default profile",
+    "savedToast": "Saved as your profile ({{persona}}). Open your Profile Sidebar on the left to view it.",
+    "alreadySavedToast": "Already saved as your active profile.",
+    "saveProfileError": "Could not save profile. Please try again.",
+    "viewInProfile": "View in Profile",
+    "profileSaved": "Profile saved"
   },
   "banners": {
     "sampleData": "Sample data for demonstration - verify on official portals before applying",
@@ -132,10 +142,41 @@
     "lastVerified": "Last verified: {{date}}",
     "notFound": "Scheme not found.",
     "loadError": "Could not load scheme details. Please try again.",
-    "backToResults": "Back to results"
+    "backToResults": "Back to results",
+    "howToApply": "How to Apply",
+    "howToApplyAccordion": "How to Apply (Guideline & Flowchart)",
+    "guidelineTitle": "Step-by-Step Guideline",
+    "flowchartTitle": "Application Flowchart",
+    "defaultProvider": "the official scheme authority",
+    "flowDefaultStep1Title": "Prepare Required Documents",
+    "flowDefaultStep1Desc": "Gather all mandatory certificates, identity proof, and bank passbook details before starting.",
+    "flowDefaultStep2Title": "Open Official {{level}} Portal",
+    "flowDefaultStep2Desc": "Visit the official website of {{provider}} and register or sign in as a beneficiary.",
+    "flowDefaultStep3Title": "Fill & Submit Application",
+    "flowDefaultStep3Desc": "Complete the form accurately, upload clear document scans, and save your acknowledgement number.",
+    "flowDefaultStep4Title": "Authority Verification",
+    "flowDefaultStep4Desc": "Officials at {{provider}} review your documents and confirm eligibility.",
+    "flowDefaultStep5Title": "Benefit Approved & Disbursed",
+    "flowDefaultStep5Desc": "Once approved, benefits are credited or issued according to official scheme guidelines.",
+    "nodeType": {
+      "start": "Start",
+      "action": "Action",
+      "verify": "Verification",
+      "end": "Completion"
+    },
+    "clickToExpand": "Click to see form steps",
+    "viewFormSteps": "View form steps →",
+    "openFormFlowchart": "Open form flowchart →",
+    "backToOverview": "← Back to full overview",
+    "insideFormTitle": "Inside the Application Form",
+    "collapse": "Collapse",
+    "fieldsAskedLabel": "What they ask in this section",
+    "proTipLabel": "Pro tip",
+    "fieldsCountSuffix": "fields"
   },
   "reminder": {
-    "heading": "Remind me before deadline",
+    "heading": "Save to Wishlist",
+    "helperText": "We'll email you automatically when the deadline is within 7 days.",
     "emailLabel": "Email address",
     "emailPlaceholder": "you@example.org",
     "submit": "Set reminder",
@@ -145,7 +186,9 @@
     "invalidEmail": "Please enter a valid email address.",
     "error": "Could not save reminder. Please try again.",
     "rollingNote": "This scheme has a rolling/open deadline, so no deadline reminder is needed.",
-    "loginPrompt": "Sign in to manage all your saved reminders."
+    "loginPrompt": "Sign in to manage all your saved reminders.",
+    "smsHelperText": "We'll send an SMS alert automatically when the deadline is within 7 days.",
+    "smsTargetNote": "SMS alerts to {{phone}}"
   },
   "admin": {
     "loginHeading": "Admin Sign In",
@@ -273,6 +316,12 @@
     "regular_course": "Regular full-time course",
     "is_construction_worker": "Registered construction worker"
   },
+  "nav": {
+    "myProfile": "My Profile",
+    "history": "History",
+    "myMatches": "My Matches",
+    "changePersona": "Change Persona"
+  },
   "auth": {
     "navLabel": "Account navigation",
     "loginHeading": "Sign in to Jana-Nidhi",
@@ -286,7 +335,7 @@
     "signingUp": "Creating account...",
     "loginLink": "Login",
     "signupLink": "Sign up",
-    "myReminders": "My Reminders",
+    "myReminders": "My Wishlist",
     "logout": "Logout",
     "noAccount": "Don't have an account?",
     "haveAccount": "Already have an account?",
@@ -294,14 +343,95 @@
     "emailExists": "An account with this email already exists.",
     "passwordTooShort": "Password must be at least 6 characters.",
     "loginError": "Could not sign in. Please try again.",
-    "signupError": "Could not create account. Please try again."
+    "signupError": "Could not create account. Please try again.",
+    "useEmail": "Use Email",
+    "usePhone": "Use Phone (OTP)",
+    "phoneLabel": "10-digit mobile number",
+    "phonePlaceholder": "9876543210",
+    "sendOtp": "Send OTP",
+    "sendingOtp": "Sending OTP...",
+    "otpLabel": "6-digit OTP",
+    "otpPlaceholder": "123456",
+    "verifyAndContinue": "Verify & Continue",
+    "verifyingOtp": "Verifying...",
+    "resendOtp": "Resend OTP",
+    "resendIn": "Resend OTP in {{seconds}}s",
+    "otpSentTo": "Enter the 6-digit OTP sent to {{phone}}",
+    "invalidPhone": "Enter a valid 10-digit Indian mobile number.",
+    "invalidOtp": "Invalid or expired OTP.",
+    "otpCooldown": "Please wait a few seconds before requesting another OTP."
   },
   "myReminders": {
-    "heading": "My Saved Reminders",
+    "heading": "My Wishlist",
+    "alertsSms": "Alerts via SMS to {{phone}}",
+    "alertsEmail": "Alerts via Email to {{email}}",
     "empty": "You have no saved scheme reminders yet.",
     "browseSchemes": "Find schemes",
     "remindOn": "Reminder scheduled: {{date}}",
     "unsubscribe": "Unsubscribe",
     "loadError": "Could not load your reminders. Please try again."
+  },
+  "wishlist": {
+    "save": "Save to Wishlist",
+    "saved": "Saved",
+    "saving": "Saving...",
+    "rollingNoAlert": "Rolling / Open — no deadline alert needed",
+    "loginToSave": "Sign in to save schemes to your wishlist:"
+  },
+  "authPrompt": {
+    "title": "Sign in to save to Wishlist",
+    "message": "Create a free account or log in to save schemes and get automatic deadline alerts via Email or SMS.",
+    "login": "Log In",
+    "signup": "Sign Up",
+    "cancel": "Cancel / Close"
+  },
+  "guestBanner": {
+    "ariaLabel": "Deadline alert signup",
+    "text": "Want automatic deadline alerts for the schemes you search? Sign up to save your wishlist and get notified before closing dates.",
+    "signUp": "Sign Up",
+    "dismiss": "Dismiss banner"
+  },
+  "drawer": {
+    "savedProfileHeading": "Saved Profile",
+    "savedProfile": "Saved profile: {{persona}}",
+    "noSavedProfile": "No profile saved yet",
+    "noProfileHint": "No default profile saved yet.",
+    "setupProfile": "Set Up Profile",
+    "checkSomeoneElse": "Check for Someone Else",
+    "viewMatches": "View Matches",
+    "edit": "Edit",
+    "searchHistory": "Search History",
+    "noHistory": "No recent searches yet.",
+    "matchesCount_one": "{{count}} match",
+    "matchesCount_other": "{{count}} matches",
+    "deleteHistory": "Delete search history entry"
+  },
+  "profile": {
+    "heading": "My Profile",
+    "accountHeading": "Account Details",
+    "defaultProfileHeading": "My Default Profile",
+    "defaultProfileNote": "Used only to jump straight to your matches on login. Searching for family members won't overwrite this.",
+    "clearDefaultProfile": "Clear Default Profile",
+    "alertChannelLabel": "Preferred alerts",
+    "channelEmail": "Email",
+    "channelSms": "SMS",
+    "viewMyMatches": "View My Matches",
+    "editProfile": "Edit Profile",
+    "matchesByPersona": "My Matches by Persona",
+    "notSearchedYet": "Nothing searched yet",
+    "searchNow": "Search Now",
+    "viewMatches": "View Matches",
+    "matchesCount_one": "{{count}} match",
+    "matchesCount_other": "{{count}} matches"
+  },
+  "history": {
+    "heading": "Search History",
+    "empty": "No search history yet. Start a search to see past results here.",
+    "startSearch": "Start a search",
+    "eligibleCount_one": "{{count}} eligible scheme",
+    "eligibleCount_other": "{{count}} eligible schemes",
+    "delete": "Delete",
+    "setAsDefault": "Set as Default",
+    "loadError": "Could not load search history. Please try again."
   }
 }

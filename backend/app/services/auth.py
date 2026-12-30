@@ -10,7 +10,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -171,7 +171,14 @@ def get_current_user(
             detail={"detail": str(exc), "code": "INVALID_TOKEN"},
         ) from exc
 
-    user = db.scalar(select(User).where(User.email == payload["sub"]))
+    uid = payload.get("uid")
+    user = db.get(User, uid) if isinstance(uid, int) else None
+    if user is None:
+        user = db.scalar(
+            select(User).where(
+                or_(User.email == payload["sub"], User.phone_number == payload["sub"])
+            )
+        )
     if user is None:
         raise HTTPException(
             status_code=401,
@@ -193,4 +200,12 @@ def get_optional_current_user(
         payload = decode_access_token(credentials.credentials)
     except ValueError:
         return None
-    return db.scalar(select(User).where(User.email == payload["sub"]))
+    uid = payload.get("uid")
+    user = db.get(User, uid) if isinstance(uid, int) else None
+    if user is not None:
+        return user
+    return db.scalar(
+        select(User).where(
+            or_(User.email == payload["sub"], User.phone_number == payload["sub"])
+        )
+    )

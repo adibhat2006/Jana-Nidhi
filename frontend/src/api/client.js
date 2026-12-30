@@ -142,8 +142,40 @@ export function authLogin({ email, password }) {
   });
 }
 
+export function authRequestOtp({ phone_number, purpose = 'login' }) {
+  return requestJson('/auth/phone/request-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone_number, purpose }),
+  });
+}
+
+export function authVerifyOtp({ phone_number, otp_code, full_name, preferred_lang = 'en' }) {
+  return requestJson('/auth/phone/verify-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone_number, otp_code, full_name, preferred_lang }),
+  });
+}
+
 export function authMe() {
   return requestJson('/auth/me', {}, { isUser: true });
+}
+
+export function authUpdateProfile({ persona_code, profile_answers }) {
+  return requestJson(
+    '/auth/profile',
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ persona_code, profile_answers }),
+    },
+    { isUser: true }
+  );
+}
+
+export function authClearProfile() {
+  return requestJson('/auth/profile', { method: 'DELETE' }, { isUser: true });
 }
 
 export function getMyReminders(lang = 'en') {
@@ -153,6 +185,30 @@ export function getMyReminders(lang = 'en') {
 export function deleteReminder(reminderId) {
   return requestJson(
     `/reminders/${encodeURIComponent(reminderId)}`,
+    { method: 'DELETE' },
+    { isUser: true }
+  );
+}
+
+export function getSearchHistory() {
+  return requestJson('/history', {}, { isUser: true });
+}
+
+export function postSearchHistory({ persona_code, profile_answers, match_count, label }) {
+  return requestJson(
+    '/history',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ persona_code, profile_answers, match_count, label }),
+    },
+    { isUser: true }
+  );
+}
+
+export function deleteSearchHistory(historyId) {
+  return requestJson(
+    `/history/${encodeURIComponent(historyId)}`,
     { method: 'DELETE' },
     { isUser: true }
   );

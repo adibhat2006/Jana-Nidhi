@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getSchemeDetail, postReminder } from '../api/client';
+import ApplicationFlowSection from '../components/ApplicationFlowSection';
+import AuthPromptModal from '../components/AuthPromptModal';
 import Banner from '../components/Banner';
 import { useAuth } from '../context/AuthContext';
 
@@ -15,6 +17,7 @@ export default function SchemeDetail() {
   const [state, setState] = useState({ loading: true, scheme: null, error: null });
   const [email, setEmail] = useState(() => user?.email || '');
   const [reminderState, setReminderState] = useState({ status: 'idle', message: '' });
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   useEffect(() => {
     if (user?.email) {
@@ -41,8 +44,29 @@ export default function SchemeDetail() {
     loadDetail();
   }, [loadDetail]);
 
+  const isSmsUser =
+    user?.preferred_channel === 'sms' || (!user?.email && Boolean(user?.phone_number));
+
   const handleReminderSubmit = async (e) => {
     e.preventDefault();
+    if (!user) {
+      setShowAuthModal(true);
+      return;
+    }
+    if (isSmsUser) {
+      setReminderState({ status: 'submitting', message: '' });
+      try {
+        await postReminder(id);
+        setReminderState({ status: 'success', message: t('reminder.success') });
+      } catch (err) {
+        if (err?.status === 409) {
+          setReminderState({ status: 'error', message: t('reminder.duplicate') });
+        } else {
+          setReminderState({ status: 'error', message: t('reminder.error') });
+        }
+      }
+      return;
+    }
     const trimmed = email.trim();
     if (!EMAIL_RE.test(trimmed)) {
       setReminderState({ status: 'error', message: t('reminder.invalidEmail') });
@@ -159,34 +183,59 @@ export default function SchemeDetail() {
           )}
         </div>
 
+        <ApplicationFlowSection scheme={s} />
+
         <div className="reminder-box" data-testid="reminder-section">
           <h3>{t('reminder.heading')}</h3>
           {hasFixedDeadline ? (
             <form className="reminder-form" onSubmit={handleReminderSubmit} noValidate>
-              <label htmlFor="reminder-email" className="form-label">
-                {t('reminder.emailLabel')}
-              </label>
-              <div className="reminder-input-row">
-                <input
-                  id="reminder-email"
-                  type="email"
-                  className="text-input"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={t('reminder.emailPlaceholder')}
-                  required
-                />
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={reminderState.status === 'submitting'}
-                  data-testid="reminder-submit"
-                >
-                  {reminderState.status === 'submitting'
-                    ? t('reminder.submitting')
-                    : t('reminder.submit')}
-                </button>
-              </div>
+              <p className="muted-text">
+                {isSmsUser ? t('reminder.smsHelperText') : t('reminder.helperText')}
+              </p>
+              {isSmsUser ? (
+                <div className="reminder-input-row">
+                  <span className="muted-text">
+                    {t('reminder.smsTargetNote', { phone: user?.phone_number })}
+                  </span>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={reminderState.status === 'submitting'}
+                    data-testid="reminder-submit"
+                  >
+                    {reminderState.status === 'submitting'
+                      ? t('reminder.submitting')
+                      : t('wishlist.save')}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <label htmlFor="reminder-email" className="form-label">
+                    {t('reminder.emailLabel')}
+                  </label>
+                  <div className="reminder-input-row">
+                    <input
+                      id="reminder-email"
+                      type="email"
+                      className="text-input"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={t('reminder.emailPlaceholder')}
+                      required
+                    />
+                    <button
+                      type="submit"
+                      className="btn btn-primary"
+                      disabled={reminderState.status === 'submitting'}
+                      data-testid="reminder-submit"
+                    >
+                      {reminderState.status === 'submitting'
+                        ? t('reminder.submitting')
+                        : t('reminder.submit')}
+                    </button>
+                  </div>
+                </>
+              )}
               {reminderState.message && (
                 <p
                   className={reminderState.status === 'success' ? 'form-success' : 'form-error'}
@@ -239,6 +288,12 @@ export default function SchemeDetail() {
           </p>
         )}
       </article>
+
+      <AuthPromptModal
+        isOpen={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        pendingSchemeId={Number(id)}
+      />
     </section>
   );
 }

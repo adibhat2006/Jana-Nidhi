@@ -7,6 +7,14 @@ import Results from '../src/pages/Results';
 
 describe('Results', () => {
   test('hides numeric scores, splits need_info groups, and supports assistant Skip', async () => {
+    sessionStorage.setItem(
+      'jn_wizard_student',
+      JSON.stringify({ answers: { state: 'KA' }, step: 0 })
+    );
+    sessionStorage.setItem(
+      'jn_wizard_student',
+      JSON.stringify({ answers: { state: 'KA' }, step: 0 })
+    );
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce({
@@ -136,6 +144,202 @@ describe('Results', () => {
 
     fireEvent.click(screen.getByTestId('assistant-skip'));
     expect(screen.queryByTestId('eligibility-assistant')).not.toBeInTheDocument();
+
+    vi.unstubAllGlobals();
+  });
+
+  test('wishlist toggle saves/unsaves for logged-in user and edit-profile button navigates', async () => {
+    localStorage.setItem('jn_user_token', 'tok-1');
+    localStorage.setItem(
+      'jn_user_profile',
+      JSON.stringify({ id: 1, email: 'u@example.org', full_name: 'U' })
+    );
+
+    const fetchMock = vi.fn((url, options = {}) => {
+      if (url.startsWith('/auth/me')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ id: 1, email: 'u@example.org', full_name: 'U' }),
+        });
+      }
+      if (url.startsWith('/reminders/me')) {
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      }
+      if (url === '/match') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            eligible: [
+              {
+                id: 10,
+                code: 'IN_NSP_CSS',
+                name: 'Central Sector Scheme',
+                level: 'central',
+                benefit_type: 'scholarship',
+                benefit_kind: 'cash',
+                annual_benefit: null,
+                deadline: null,
+                score: 0.5,
+                score_breakdown: {},
+                reasons: [],
+                is_sample: false,
+                verification_status: 'unverified',
+                personas: ['student'],
+              },
+            ],
+            need_info: [],
+            next_question: null,
+            not_eligible_count: 0,
+          }),
+        });
+      }
+      if (url === '/reminders' && options.method === 'POST') {
+        return Promise.resolve({
+          ok: true,
+          status: 201,
+          json: async () => ({
+            id: 55,
+            user_id: 1,
+            email: 'u@example.org',
+            scheme_id: 10,
+            remind_on: '2026-12-30',
+            channel: 'email',
+            sent: false,
+          }),
+        });
+      }
+      if (url === '/reminders/55' && options.method === 'DELETE') {
+        return Promise.resolve({ ok: true, status: 204 });
+      }
+      if (url === '/auth/profile' && options.method === 'PUT') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 1,
+            email: 'u@example.org',
+            full_name: 'U',
+            persona_code: 'student',
+            profile_answers: {},
+          }),
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({}) });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+    const { AuthProvider } = await import('../src/context/AuthContext');
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/results/student']}>
+            <Routes>
+              <Route path="/results/:code" element={<Results />} />
+              <Route path="/" element={<div data-testid="landing-edit">Landing</div>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </I18nextProvider>
+    );
+
+    const toggleBtn = await screen.findByTestId('wishlist-toggle-IN_NSP_CSS');
+    expect(toggleBtn).toHaveTextContent('Save to Wishlist');
+    expect(screen.getByText('Rolling / Open — no deadline alert needed')).toBeInTheDocument();
+
+    fireEvent.click(toggleBtn);
+    await waitFor(() => expect(toggleBtn).toHaveTextContent('Saved'));
+
+    fireEvent.click(toggleBtn);
+    await waitFor(() => expect(toggleBtn).toHaveTextContent('Save to Wishlist'));
+
+    // Save as my profile calls PUT /auth/profile, shows Default profile badge, toast, and View in Profile
+    const saveProfileBtn = screen.getByTestId('save-profile-btn');
+    expect(saveProfileBtn).toHaveTextContent('Save as Default Profile');
+    fireEvent.click(saveProfileBtn);
+    await waitFor(() =>
+      expect(screen.getByTestId('default-profile-badge')).toHaveTextContent('✓ Default profile')
+    );
+    expect(screen.getByTestId('saved-profile-toast')).toBeInTheDocument();
+    expect(screen.getByTestId('view-in-profile-btn')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('edit-profile-btn'));
+    await waitFor(() => expect(screen.getByTestId('landing-edit')).toBeInTheDocument());
+
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  test('guest wishlist click opens AuthPromptModal and guest banner hides when dismissed', async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    sessionStorage.setItem(
+      'jn_wizard_student',
+      JSON.stringify({ answers: { state: 'KA' }, step: 0 })
+    );
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        eligible: [
+          {
+            id: 10,
+            code: 'IN_NSP_CSS',
+            name: 'Central Sector Scheme',
+            level: 'central',
+            benefit_type: 'scholarship',
+            benefit_kind: 'cash',
+            annual_benefit: null,
+            deadline: null,
+            score: 0.5,
+            score_breakdown: {},
+            reasons: [],
+            is_sample: false,
+            verification_status: 'unverified',
+            personas: ['student'],
+          },
+        ],
+        need_info: [],
+        next_question: null,
+        not_eligible_count: 0,
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter initialEntries={['/results/student']}>
+          <Routes>
+            <Route path="/results/:code" element={<Results />} />
+            <Route path="/login" element={<div data-testid="login-route">Login</div>} />
+          </Routes>
+        </MemoryRouter>
+      </I18nextProvider>
+    );
+
+    const banner = await screen.findByTestId('guest-alert-banner');
+    expect(banner).toBeInTheDocument();
+
+    // Dismiss guest banner -> stores flag in sessionStorage and hides banner
+    fireEvent.click(screen.getByTestId('guest-banner-close'));
+    expect(screen.queryByTestId('guest-alert-banner')).not.toBeInTheDocument();
+    expect(sessionStorage.getItem('dismissedAlertBanner')).toBe('true');
+
+    // Guest clicking Save to Wishlist opens AuthPromptModal without calling POST /reminders
+    fireEvent.click(screen.getByTestId('wishlist-toggle-IN_NSP_CSS'));
+    expect(screen.getByTestId('auth-prompt-modal')).toBeInTheDocument();
+    expect(screen.getByText('Sign in to save to Wishlist')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => url === '/reminders')).toBe(false);
+
+    // Clicking Log In saves guest context and navigates to /login
+    fireEvent.click(screen.getByTestId('auth-prompt-login'));
+    await waitFor(() => expect(screen.getByTestId('login-route')).toBeInTheDocument());
+    const pending = JSON.parse(sessionStorage.getItem('jn_pending_guest'));
+    expect(pending.persona_code).toBe('student');
+    expect(pending.pendingSchemeId).toBe(10);
 
     vi.unstubAllGlobals();
   });

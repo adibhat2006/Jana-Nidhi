@@ -9,8 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
-from app.models import Reminder, Scheme
+from app.models import Reminder, Scheme, User
 from app.services.email import send_email
+from app.services.sms import send_reminder_sms
 
 logger = logging.getLogger("jana_nidhi.scheduler")
 
@@ -54,13 +55,32 @@ def dispatch_due_reminders(
         scheme = db.get(Scheme, reminder.scheme_id)
         if scheme is None:
             continue
-        subject = f"Jana-Nidhi Reminder: {scheme.name_en}"
-        body = (
-            f"The application deadline for {scheme.name_en} is {scheme.deadline_date}.\n"
-            f"Visit: {scheme.apply_url}"
+        user = db.get(User, reminder.user_id) if reminder.user_id is not None else None
+        use_sms = (
+            reminder.channel == "sms"
+            or (user is not None and user.preferred_channel == "sms")
+            or (reminder.phone_number and not reminder.email)
         )
         try:
-            ok = sender(reminder.email, subject, body)
+            if use_sms:
+                target_phone = reminder.phone_number or (
+                    user.phone_number if user is not None else None
+                )
+                if not target_phone:
+                    continue
+                res = send_reminder_sms(
+                    target_phone, scheme.name_en, str(scheme.deadline_date)
+                )
+                ok = bool(res.get("sent"))
+            else:
+                if not reminder.email:
+                    continue
+                subject = f"Jana-Nidhi Reminder: {scheme.name_en}"
+                body = (
+                    f"The application deadline for {scheme.name_en} is {scheme.deadline_date}.\n"
+                    f"Visit: {scheme.apply_url}"
+                )
+                ok = sender(reminder.email, subject, body)
             if ok:
                 reminder.sent = True
                 sent_count += 1

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
-from app.routers import admin, auth, match, personas, reminders, schemes
+from app.routers import admin, auth, history, match, personas, reminders, schemes
 from app.services.scheduler import start_reminder_scheduler, stop_reminder_scheduler
 
 _INSECURE_JWT_DEFAULTS = {"", "change-me-in-production"}
@@ -55,6 +55,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(history.router)
 app.include_router(personas.router)
 app.include_router(personas.questions_router)
 app.include_router(match.router)

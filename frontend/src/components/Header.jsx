@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import LanguageToggle from './LanguageToggle';
+import ProfileDrawer from './ProfileDrawer';
 import ThemeToggle from './ThemeToggle';
 
 function NavLink({ to, className, children }) {
@@ -22,42 +24,63 @@ function NavLink({ to, className, children }) {
 
 export default function Header() {
   const { t } = useTranslation();
-  const { user, logout } = useAuth();
+  const { user, logout, drawerOpen, openDrawer, closeDrawer } = useAuth();
+  const [localDrawerOpen, setLocalDrawerOpen] = useState(false);
+  const isDrawerOpen = openDrawer ? drawerOpen : localDrawerOpen;
+  const handleOpenDrawer = openDrawer || (() => setLocalDrawerOpen(true));
+  const handleCloseDrawer = closeDrawer || (() => setLocalDrawerOpen(false));
+
+  const displayName = user ? user.full_name || user.email || user.phone_number || 'Account' : '';
+  const initial = displayName.trim().charAt(0).toUpperCase() || 'U';
 
   return (
-    <header className="app-header">
-      <NavLink to="/" className="app-brand">
-        <span className="app-logo-wrap">
-          <img src="/favicon.png" alt="Jana-Nidhi" className="app-logo" />
-        </span>
-        <h1 className="app-title">{t('app.title')}</h1>
-      </NavLink>
-      <nav className="header-nav" aria-label={t('auth.navLabel')}>
-        {user ? (
-          <>
-            <span className="header-user">{user.full_name || user.email}</span>
-            <NavLink to="/reminders" className="header-link">
-              {t('auth.myReminders')}
-            </NavLink>
-            <button type="button" className="header-link header-btn" onClick={logout}>
-              {t('auth.logout')}
+    <>
+      <header className="app-header">
+        <NavLink to="/" className="app-brand">
+          <span className="app-logo-wrap">
+            <img src="/favicon.png" alt="Jana-Nidhi" className="app-logo" />
+          </span>
+          <h1 className="app-title">{t('app.title')}</h1>
+        </NavLink>
+
+        <div className="header-controls">
+          {user ? (
+            <button
+              type="button"
+              className="profile-trigger-btn"
+              onClick={handleOpenDrawer}
+              aria-expanded={isDrawerOpen}
+              aria-haspopup="dialog"
+              data-testid="profile-drawer-trigger"
+            >
+              <span className="profile-avatar" aria-hidden="true">
+                {initial}
+              </span>
+              <span className="profile-trigger-name">{displayName}</span>
             </button>
-          </>
-        ) : (
-          <>
-            <NavLink to="/login" className="header-link">
-              {t('auth.loginLink')}
-            </NavLink>
-            <NavLink to="/signup" className="header-link">
-              {t('auth.signupLink')}
-            </NavLink>
-          </>
-        )}
-      </nav>
-      <div className="header-controls">
-        <ThemeToggle />
-        <LanguageToggle />
-      </div>
-    </header>
+          ) : (
+            <nav className="header-nav" aria-label={t('auth.navLabel')}>
+              <NavLink to="/login" className="header-link">
+                {t('auth.loginLink')}
+              </NavLink>
+              <NavLink to="/signup" className="header-link">
+                {t('auth.signupLink')}
+              </NavLink>
+            </nav>
+          )}
+          <ThemeToggle />
+          <LanguageToggle />
+        </div>
+      </header>
+
+      {user && (
+        <ProfileDrawer
+          isOpen={isDrawerOpen}
+          onClose={handleCloseDrawer}
+          user={user}
+          onLogout={logout}
+        />
+      )}
+    </>
   );
 }

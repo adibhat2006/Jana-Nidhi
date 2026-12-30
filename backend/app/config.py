@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     smtp_from: str = "noreply@jana-nidhi.local"
     smtp_from_email: str = ""
     email_enabled: bool = False
+    sms_enabled: bool = False
+    sms_provider: str = "console"
+    sms_api_key: str = ""
+    sms_sender_id: str = "JNIDHI"
 
     model_config = SettingsConfigDict(
         env_file=".env",

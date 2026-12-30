@@ -20,6 +20,7 @@ def _isolate_settings_from_env(monkeypatch):
     monkeypatch.setattr(settings, "admin_email", "pytest-admin@example.org")
     monkeypatch.setattr(settings, "admin_password", "pytest-isolated-pass")
     monkeypatch.setattr(settings, "email_enabled", False)
+    monkeypatch.setattr(settings, "sms_enabled", False)
 
 
 @pytest.fixture()

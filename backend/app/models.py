@@ -306,17 +306,66 @@ class Admin(Base):
 
 
 class User(Base):
-    """Registered citizen user account."""
+    """Registered citizen user account (email and/or phone)."""
 
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    email: Mapped[str] = mapped_column(
-        String(255), unique=True, nullable=False, index=True
+    email: Mapped[str | None] = mapped_column(
+        String(255), unique=True, nullable=True, index=True
+    )
+    phone_number: Mapped[str | None] = mapped_column(
+        String(20), unique=True, nullable=True, index=True
     )
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     preferred_lang: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
+    preferred_channel: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="email"
+    )
+    persona_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    profile_answers: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class OtpCode(Base):
+    """Hashed one-time passcode for phone authentication."""
+
+    __tablename__ = "otp_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    phone_number: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    code_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    purpose: Mapped[str] = mapped_column(String(16), nullable=False, default="login")
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class SearchHistory(Base):
+    """Saved search history snapshot for a logged-in user."""
+
+    __tablename__ = "search_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    persona_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    profile_answers: Mapped[dict] = mapped_column(JSON, nullable=False)
+    match_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    label: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -325,7 +374,7 @@ class User(Base):
 
 
 class Reminder(Base):
-    """Deadline reminder subscription."""
+    """Deadline reminder / wishlist subscription."""
 
     __tablename__ = "reminders"
 
@@ -333,7 +382,8 @@ class Reminder(Base):
     user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    phone_number: Mapped[str | None] = mapped_column(String(20), nullable=True)
     scheme_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("schemes.id", ondelete="CASCADE"), nullable=False
     )

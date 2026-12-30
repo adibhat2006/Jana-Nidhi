@@ -91,6 +91,7 @@ export default function Wizard() {
       setStep(step + 1);
     } else {
       sessionStorage.setItem(storageKey(code), JSON.stringify({ answers: nextAnswers, step }));
+      sessionStorage.removeItem('jn_editing_profile');
       navigate(`/results/${code}`);
     }
   };

@@ -58,11 +58,18 @@ export default function MyReminders() {
     );
   }
 
+  const isSmsUser =
+    user?.preferred_channel === 'sms' || (!user?.email && Boolean(user?.phone_number));
+
   return (
     <section className="results-page">
       <div className="results-header">
         <h2>{t('myReminders.heading')}</h2>
-        <p className="muted-text">{user?.email}</p>
+        <p className="muted-text" data-testid="notification-channel-info">
+          {isSmsUser
+            ? t('myReminders.alertsSms', { phone: user?.phone_number })
+            : t('myReminders.alertsEmail', { email: user?.email })}
+        </p>
       </div>
 
       {state.items.length === 0 ? (

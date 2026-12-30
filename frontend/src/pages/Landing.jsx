@@ -1,13 +1,33 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getPersonas } from '../api/client';
+import GuestAlertBanner from '../components/GuestAlertBanner';
 import PersonaCard from '../components/PersonaCard';
+import { useAuth } from '../context/AuthContext';
 
 export default function Landing() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user, loading: authLoading } = useAuth();
   const [state, setState] = useState({ loading: true, personas: [], error: false });
+
+  useEffect(() => {
+    if (
+      !authLoading &&
+      !location.state?.editingProfile &&
+      !location.state?.allowPersonaSelect &&
+      user?.persona_code &&
+      user?.profile_answers
+    ) {
+      sessionStorage.setItem(
+        `jn_wizard_${user.persona_code}`,
+        JSON.stringify({ answers: user.profile_answers, step: 0 })
+      );
+      navigate(`/results/${user.persona_code}`, { replace: true });
+    }
+  }, [authLoading, location.state, user, navigate]);
 
   const loadPersonas = useCallback(() => {
     setState({ loading: true, personas: [], error: false });
@@ -30,6 +50,7 @@ export default function Landing() {
 
   return (
     <section className="landing-page">
+      <GuestAlertBanner />
       <div className="page-intro">
         <h2>{t('landing.heading')}</h2>
         <p>{t('landing.subheading')}</p>

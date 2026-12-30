@@ -326,9 +326,10 @@ class ReminderCreate(BaseModel):
     """Citizen deadline reminder subscription request."""
 
     email: str | None = Field(default=None, min_length=5, max_length=255)
+    phone_number: str | None = Field(default=None, min_length=10, max_length=20)
     scheme_id: int
     remind_on: date | None = None
-    channel: Literal["email"] = "email"
+    channel: Literal["email", "sms"] = "email"
 
     @field_validator("email")
     @classmethod
@@ -347,7 +348,8 @@ class ReminderOut(BaseModel):
 
     id: int
     user_id: int | None = None
-    email: str
+    email: str | None = None
+    phone_number: str | None = None
     scheme_id: int
     remind_on: date
     channel: str
@@ -365,7 +367,9 @@ class MyReminderOut(BaseModel):
     is_rolling: bool
     source_url: str | None = None
     apply_url: str
-    email: str
+    email: str | None = None
+    phone_number: str | None = None
+    channel: str = "email"
     remind_on: date
     sent: bool
 
@@ -408,9 +412,61 @@ class UserOut(BaseModel):
     """Public citizen user profile."""
 
     id: int
-    email: str
+    email: str | None = None
+    phone_number: str | None = None
     full_name: str
     preferred_lang: str
+    preferred_channel: str = "email"
+    persona_code: str | None = None
+    profile_answers: dict[str, Any] | None = None
+    created_at: datetime
+
+
+class PhoneOtpRequest(BaseModel):
+    """Request a 6-digit OTP for a 10-digit Indian mobile number."""
+
+    phone_number: str = Field(..., min_length=10, max_length=20)
+    purpose: Literal["login", "signup"] = "login"
+
+
+class PhoneOtpVerifyRequest(BaseModel):
+    """Verify a 6-digit OTP and sign in / register."""
+
+    phone_number: str = Field(..., min_length=10, max_length=20)
+    otp_code: str = Field(..., min_length=4, max_length=8)
+    full_name: str | None = Field(default=None, max_length=255)
+    preferred_lang: str = Field(default="en", min_length=2, max_length=8)
+
+    @field_validator("preferred_lang")
+    @classmethod
+    def validate_otp_lang(cls, value: str) -> str:
+        return value if value in SUPPORTED_LANGUAGES else "en"
+
+
+class UserProfileUpdate(BaseModel):
+    """Authenticated user profile persistence payload."""
+
+    persona_code: str = Field(..., min_length=1, max_length=64)
+    profile_answers: dict[str, Any] = Field(default_factory=dict)
+
+
+class SearchHistoryCreate(BaseModel):
+    """Save a search history entry for the logged-in user."""
+
+    persona_code: str = Field(..., min_length=1, max_length=64)
+    profile_answers: dict[str, Any] = Field(default_factory=dict)
+    match_count: int = Field(default=0, ge=0)
+    label: str | None = Field(default=None, max_length=255)
+
+
+class SearchHistoryOut(BaseModel):
+    """Search history entry returned to the logged-in user."""
+
+    id: int
+    persona_code: str
+    profile_answers: dict[str, Any]
+    match_count: int
+    label: str | None = None
     created_at: datetime
 
 

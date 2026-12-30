@@ -1,13 +1,42 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { postMatch } from '../api/client';
+import {
+  deleteReminder,
+  getMyReminders,
+  getUserToken,
+  postMatch,
+  postReminder,
+  postSearchHistory,
+} from '../api/client';
+import AuthPromptModal from '../components/AuthPromptModal';
 import Banner from '../components/Banner';
+import GuestAlertBanner from '../components/GuestAlertBanner';
 import QuestionStep from '../components/QuestionStep';
 import SchemeCard from '../components/SchemeCard';
 import StatusBadge from '../components/StatusBadge';
+import { useAuth } from '../context/AuthContext';
 
 const MAX_ASSISTANT_PROMPTS = 3;
+
+function normalizeAnswers(obj) {
+  if (!obj || typeof obj !== 'object') return {};
+  const out = {};
+  for (const k of Object.keys(obj).sort()) {
+    if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') {
+      out[k] = obj[k];
+    }
+  }
+  return out;
+}
+
+function areProfilesEqual(user, code, currentAnswers) {
+  if (!user || !user.persona_code || user.persona_code !== code) return false;
+  return (
+    JSON.stringify(normalizeAnswers(user.profile_answers)) ===
+    JSON.stringify(normalizeAnswers(currentAnswers))
+  );
+}
 
 function loadWizardState(code) {
   try {
@@ -40,20 +69,35 @@ function loadAssistantState(code) {
 const LEVELS = ['all', 'central', 'state', 'private', 'csr'];
 
 export default function Results() {
-  const { code } = useParams();
+  const { code: paramCode } = useParams();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const { user, loading: authLoading, updateProfile, openDrawer } = useAuth();
+  const code = paramCode || user?.persona_code;
+  const hasAuthSession = Boolean(user || getUserToken());
+  const hasGuestWizardState = Boolean(code && sessionStorage.getItem(`jn_wizard_${code}`));
+  const shouldRedirectHome = !authLoading && (!code || (!hasAuthSession && !hasGuestWizardState));
   const [trackedCode, setTrackedCode] = useState(code);
   const [state, setState] = useState({ loading: true, data: null, error: false });
   const [levelFilter, setLevelFilter] = useState('all');
   const [assistantValue, setAssistantValue] = useState(undefined);
   const [assistantState, setAssistantState] = useState(() => loadAssistantState(code));
+  const [savedBySchemeId, setSavedBySchemeId] = useState({});
+  const [savingSchemeId, setSavingSchemeId] = useState(null);
+  const [pendingAuthSchemeId, setPendingAuthSchemeId] = useState(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savedStatus, setSavedStatus] = useState(null);
+  const [saveProfileError, setSaveProfileError] = useState('');
+  const lastRecordedKeyRef = useRef(null);
 
   if (trackedCode !== code) {
     setTrackedCode(code);
     setLevelFilter('all');
     setAssistantValue(undefined);
     setAssistantState(loadAssistantState(code));
+    setSavedStatus(null);
+    setSaveProfileError('');
   }
 
   const runMatch = useCallback(
@@ -73,8 +117,87 @@ export default function Results() {
   );
 
   useEffect(() => {
+    if (shouldRedirectHome) {
+      setState({ loading: false, data: null, error: false });
+      navigate('/', { replace: true });
+    }
+  }, [shouldRedirectHome, navigate]);
+
+  useEffect(() => {
+    if (shouldRedirectHome || !code) return;
     runMatch();
-  }, [runMatch]);
+  }, [shouldRedirectHome, code, runMatch]);
+
+  useEffect(() => {
+    if (!user || state.loading || state.error || !state.data || !code) return;
+    const answers = loadWizardState(code).answers;
+    const normalized = normalizeAnswers(answers);
+    const dedupeKey = `${user.id}:${code}:${JSON.stringify(normalized)}`;
+    if (lastRecordedKeyRef.current === dedupeKey) return;
+    lastRecordedKeyRef.current = dedupeKey;
+
+    postSearchHistory({
+      persona_code: code,
+      profile_answers: normalized,
+      match_count: (state.data.eligible || []).length,
+    }).catch(() => {});
+  }, [user, state.loading, state.error, state.data, code]);
+
+  useEffect(() => {
+    if (!user) {
+      setSavedBySchemeId({});
+      return;
+    }
+    let active = true;
+    getMyReminders(i18n.language)
+      .then((items) => {
+        if (!active) return;
+        const map = {};
+        for (const item of items) {
+          map[item.scheme_id] = item.id;
+        }
+        setSavedBySchemeId((prev) => ({ ...map, ...prev }));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user, i18n.language]);
+
+  const handleToggleSave = async (scheme) => {
+    if (!user) {
+      setPendingAuthSchemeId(scheme.id);
+      setShowAuthModal(true);
+      return;
+    }
+    setPendingAuthSchemeId(null);
+    setSavingSchemeId(scheme.id);
+    try {
+      const existingId = savedBySchemeId[scheme.id];
+      if (existingId) {
+        await deleteReminder(existingId);
+        setSavedBySchemeId((prev) => {
+          const next = { ...prev };
+          delete next[scheme.id];
+          return next;
+        });
+      } else {
+        const created = await postReminder(scheme.id, user.email);
+        setSavedBySchemeId((prev) => ({ ...prev, [scheme.id]: created.id }));
+      }
+    } catch (err) {
+      if (err?.status === 409) {
+        const items = await getMyReminders(i18n.language).catch(() => []);
+        const map = {};
+        for (const item of items) {
+          map[item.scheme_id] = item.id;
+        }
+        setSavedBySchemeId((prev) => ({ ...map, ...prev }));
+      }
+    } finally {
+      setSavingSchemeId(null);
+    }
+  };
 
   const handleAssistantApply = () => {
     const nextQ = state.data?.next_question;
@@ -85,6 +208,8 @@ export default function Results() {
       `jn_wizard_${code}`,
       JSON.stringify({ answers: updatedAnswers, step: saved.step })
     );
+    setSavedStatus(null);
+    setSaveProfileError('');
     const nextAssistant = { ...assistantState, count: assistantState.count + 1 };
     setAssistantState(nextAssistant);
     sessionStorage.setItem(`jn_assistant_${code}`, JSON.stringify(nextAssistant));
@@ -102,6 +227,10 @@ export default function Results() {
     sessionStorage.removeItem(`jn_assistant_${code}`);
     navigate('/');
   };
+
+  if (shouldRedirectHome) {
+    return null;
+  }
 
   if (state.loading) {
     return (
@@ -130,6 +259,30 @@ export default function Results() {
   } = state.data;
 
   const savedAnswers = loadWizardState(code).answers;
+  const isProfileAlreadySaved = areProfilesEqual(user, code, savedAnswers);
+
+  const handleSaveAsProfile = async () => {
+    if (!user) {
+      setPendingAuthSchemeId(null);
+      setShowAuthModal(true);
+      return;
+    }
+    setSaveProfileError('');
+    if (isProfileAlreadySaved) {
+      setSavedStatus('already');
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      await updateProfile({ persona_code: code, profile_answers: savedAnswers });
+      setSavedStatus('saved');
+    } catch (err) {
+      setSavedStatus(null);
+      setSaveProfileError(err?.message || t('results.saveProfileError'));
+    } finally {
+      setSavingProfile(false);
+    }
+  };
   const userState = savedAnswers.state;
   const showNonKaNotice = Boolean(userState && userState !== 'KA');
 
@@ -168,6 +321,7 @@ export default function Results() {
 
   return (
     <section className="results-page">
+      <GuestAlertBanner />
       <div className="results-banners">
         {hasSample && <Banner variant="warning">{t('banners.sampleData')}</Banner>}
         {showNonKaNotice && <Banner variant="info">{t('banners.karnatakaOnlyState')}</Banner>}
@@ -175,8 +329,64 @@ export default function Results() {
       </div>
 
       <div className="results-header">
-        <h2>{t('results.heading')}</h2>
-        <p className="results-count">{t('results.eligibleCount', { count: eligible.length })}</p>
+        <div>
+          <h2>{t('results.heading')}</h2>
+          <p className="results-count">{t('results.eligibleCount', { count: eligible.length })}</p>
+        </div>
+        <div>
+          <div className="admin-card-actions">
+            {isProfileAlreadySaved ? (
+              <span className="status-badge status-ok" data-testid="default-profile-badge">
+                {t('results.defaultProfileBadge')}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={savingProfile}
+                onClick={handleSaveAsProfile}
+                data-testid="save-profile-btn"
+              >
+                {savingProfile ? t('results.saving') : t('results.saveAsProfile')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                sessionStorage.setItem('jn_editing_profile', '1');
+                navigate('/', { state: { editingProfile: true } });
+              }}
+              data-testid="edit-profile-btn"
+            >
+              {t('results.editProfile')}
+            </button>
+          </div>
+          {savedStatus && (
+            <div className="form-success" role="status" data-testid="saved-profile-toast">
+              <span>
+                {savedStatus === 'already'
+                  ? t('results.alreadySavedToast')
+                  : t('results.savedToast', {
+                      persona: t(`personas.${code}`, { defaultValue: code }),
+                    })}
+              </span>{' '}
+              <button
+                type="button"
+                className="text-link header-btn"
+                onClick={() => openDrawer && openDrawer()}
+                data-testid="view-in-profile-btn"
+              >
+                {t('results.viewInProfile')}
+              </button>
+            </div>
+          )}
+          {saveProfileError && (
+            <p className="form-error" role="alert" data-testid="save-profile-error">
+              {saveProfileError}
+            </p>
+          )}
+        </div>
       </div>
 
       {eligible.length > 0 && (
@@ -206,7 +416,13 @@ export default function Results() {
           {cashEligible.length > 0 && (
             <div className="scheme-list">
               {cashEligible.map((scheme) => (
-                <SchemeCard key={scheme.id} scheme={scheme} />
+                <SchemeCard
+                  key={scheme.id}
+                  scheme={scheme}
+                  isSaved={Boolean(savedBySchemeId[scheme.id])}
+                  isSaving={savingSchemeId === scheme.id}
+                  onToggleSave={handleToggleSave}
+                />
               ))}
             </div>
           )}
@@ -216,7 +432,13 @@ export default function Results() {
               <h3>{t('results.coverInKindHeading', { count: coverInKindEligible.length })}</h3>
               <div className="scheme-list">
                 {coverInKindEligible.map((scheme) => (
-                  <SchemeCard key={scheme.id} scheme={scheme} />
+                  <SchemeCard
+                    key={scheme.id}
+                    scheme={scheme}
+                    isSaved={Boolean(savedBySchemeId[scheme.id])}
+                    isSaving={savingSchemeId === scheme.id}
+                    onToggleSave={handleToggleSave}
+                  />
                 ))}
               </div>
             </section>
@@ -309,6 +531,17 @@ export default function Results() {
           {t('common.startOver')}
         </button>
       </div>
+
+      <AuthPromptModal
+        isOpen={showAuthModal}
+        onClose={() => {
+          setShowAuthModal(false);
+          setPendingAuthSchemeId(null);
+        }}
+        personaCode={code}
+        profileAnswers={savedAnswers}
+        pendingSchemeId={pendingAuthSchemeId}
+      />
     </section>
   );
 }
